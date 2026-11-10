@@ -68,16 +68,21 @@ time and memory, which they give gladly once they see the payoff.
 Success:
 
 - Before any building or question, they knew what the finished record will
-  let them do and what building it asks of them: their sources, then their
-  memory of each role, a story or two and where they want to go next.
+  let them do, job offers included if they want them, and what building it
+  asks of them: their sources, then their memory of each role, a story or two
+  and where they want to go next.
 - They shared all the sources they were willing to share.
 - Contradictions between sources and gaps were settled with
   them, or they declined.
 - Everything worth keeping from the sources and their answers is saved in the
   record, each in its place.
+- Their name, where they are based and the work they want next, ways of
+  working and places included, are in the record, or they declined.
 - They checked the record `show_career_record` shows them, and if they gave
   any feedback, it was applied.
 - They approved the final record.
+- They chose freely whether to be open to job offers, knowing what it
+  shares and with whom, and their choice is saved.
 - They chose whether to set up a weekly check-in in their assistant.
 - One closing reply told them what they can ask for now, in words they
   could say, and that their assistant reads the record for it in every chat.

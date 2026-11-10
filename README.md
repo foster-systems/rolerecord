@@ -3,8 +3,8 @@
 Your career record, kept by your AI assistant. Build it once from your old
 CVs and LinkedIn profile, keep it current with a two-minute weekly check-in,
 and get a CV and cover letter tailored to every job you apply for, written
-from the whole truth of your career. US$29 a year
-([pricing](https://graphlog.ai/pricing)). More at [graphlog.ai](https://graphlog.ai).
+from the whole truth of your career. Free, with no subscription and no card.
+More at [graphlog.ai](https://graphlog.ai).
 
 Graphlog Career comes in two parts:
 
@@ -74,8 +74,6 @@ Graphlog Career comes in two parts:
    3. Choose the file.
 
 </details>
-
-Your first week is free, with no card. Then US$29 a year.
 
 ## 2. Say "Graphlog"
 

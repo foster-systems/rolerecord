@@ -1,7 +1,7 @@
 {
   "name": "graphlog-career",
   "displayName": "Graphlog Career",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Your career record in your AI assistant: build it once from your CVs, keep it current with weekly check-ins, and get CVs and cover letters tailored to each job from it.",
   "author": { "name": "Graphlog", "email": "support@graphlog.ai", "url": "https://graphlog.ai" },
   "homepage": "https://graphlog.ai",
