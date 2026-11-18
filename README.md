@@ -14,7 +14,9 @@ Graphlog Career comes in two parts:
   record, weekly check-in and tailored CV look like, and how to guide you.
   With it, you get the best out of Graphlog.
 
-## 1. Add Graphlog to Claude
+## 1. Add Graphlog to your assistant
+
+### Claude
 
 <details name="plan" open>
 <summary>Pro, Max or Ultra</summary>
@@ -75,11 +77,26 @@ Graphlog Career comes in two parts:
 
 </details>
 
+### Grok Bot
+
+1. **Add the connector.**
+   1. In the Grok Bot desktop app, open **Connect apps**.
+   2. Choose **Add a custom connector**, at the bottom.
+   3. Enter the name `Graphlog Career`
+   4. Pick the type **Remote HTTPS**.
+   5. Enter the server URL [https://career.graphlog.ai/mcp](https://career.graphlog.ai/mcp)
+   6. Choose **Add plugin**.
+2. **Connect.**
+   1. In **Connect apps**, open Graphlog Career and choose **Authenticate**.
+   2. Sign in with your email address and the code we send you.
+
 ## 2. Say "Graphlog"
 
 Open a new chat and say:
 
 > Graphlog
+
+In Grok Bot, open your Bot from the sidebar and say it there.
 
 It wakes Graphlog up: your assistant shows its home, where your record
 stands and a choice of what to do next.
