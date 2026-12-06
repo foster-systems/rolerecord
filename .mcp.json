@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "graphlog-career": { "type": "http", "url": "https://career.graphlog.ai/mcp" }
+    "rolerecord": { "type": "http", "url": "https://app.rolerecord.com/mcp" }
   }
 }

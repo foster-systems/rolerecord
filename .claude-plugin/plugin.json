@@ -1,9 +1,9 @@
 {
-  "name": "graphlog-career",
-  "displayName": "Graphlog Career",
-  "version": "2.5.2",
+  "name": "rolerecord",
+  "displayName": "RoleRecord",
+  "version": "2.5.3",
   "description": "Your career record in your AI assistant: build it once from your CVs, keep it current with weekly check-ins, and get CVs and cover letters tailored to each job from it.",
-  "author": { "name": "Graphlog", "email": "support@graphlog.ai", "url": "https://graphlog.ai" },
-  "homepage": "https://graphlog.ai",
-  "license": "Apache-2.0"
+  "author": { "name": "RoleRecord", "email": "support@rolerecord.com", "url": "https://rolerecord.com" },
+  "homepage": "https://rolerecord.com",
+  "license": "AGPL-3.0-only"
 }

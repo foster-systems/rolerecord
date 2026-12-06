@@ -1,0 +1,11 @@
+{
+  "name": "@graphlog/core",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The graphlog domain: schemas, canonicalization, structured query. Pure, no I/O.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "dependencies": { "zod": "4.6.6" }
+}

@@ -1,0 +1,21 @@
+{
+  // Tests were never type-checked: `tsconfig.json` includes only `src/**/*.ts`,
+  // and vitest transpiles without checking. A test that asserted the wrong type
+  // would have compiled happily.
+  //
+  // Not a `tsc --build` reference, because a reference must be `composite` and
+  // a composite project cannot be `noEmit`. The root `typecheck` script runs
+  // this config as a second, checking-only pass.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    // Resolve `@graphlog/core` to the sources, exactly as vitest's alias does,
+    // so the tests are checked against the code and not against a stale `dist`.
+    "paths": { "@graphlog/core": ["./src/index.ts"] }
+  },
+  "include": ["test/**/*.ts"]
+}

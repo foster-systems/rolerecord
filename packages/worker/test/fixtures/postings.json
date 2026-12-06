@@ -1,0 +1,17 @@
+{
+  "note": "Two job postings and, for each, the graphQuery a model would derive from it, recorded by hand once. The posting prose is read by no code - only M1 reads it, when a human pastes a posting into the conversation. C55 reads only graphQuery.",
+  "postings": [
+    {
+      "id": "A",
+      "title": "Backend Engineer, Payments",
+      "posting": "Northbank is hiring a backend engineer for the payments platform. You will own the transaction ledger and its data model, tune queries against large PostgreSQL tables, and be accountable for checkout latency. We care about people who can point at a number that moved.",
+      "graphQuery": { "skillNames": ["PostgreSQL"] }
+    },
+    {
+      "id": "B",
+      "title": "Frontend Engineer, Customer Web",
+      "posting": "Meridian is hiring a frontend engineer for our customer-facing web app. You will build and ship self-serve flows in React, work directly with design, and measure adoption after every release.",
+      "graphQuery": { "skillNames": ["React"] }
+    }
+  ]
+}

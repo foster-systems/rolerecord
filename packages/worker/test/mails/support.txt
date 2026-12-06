@@ -1,0 +1,5 @@
+New mail to support@rolerecord.com
+
+A new mail to support@rolerecord.com is in Resend: https://resend.com/emails/receiving
+Its id: 0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d
+Read it: node scripts/support.mjs show 0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d

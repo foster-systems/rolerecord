@@ -1,0 +1,137 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "graphlog-next",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-12",
+
+  // Empty on purpose: neither the MCP SDK nor `core` needs Node built-ins.
+  "compatibility_flags": [],
+
+  // The pages' font and the mails' mark (`src/assets.ts`), `tokens.css` (`src/pages.ts`, `src/mail.ts`)
+  // and the record view (`src/view.ts`).
+  "rules": [
+    { "type": "Data", "globs": ["**/*.woff2", "**/*.png"], "fallthrough": true },
+    { "type": "Text", "globs": ["**/*.css", "**/*.html"], "fallthrough": true }
+  ],
+
+  // Secrets, set with `wrangler secret put` and declared in `src/env.d.ts`:
+  // ADMIN_SECRET, RESEND_API_KEY, TURNSTILE_SECRET, EMAIL_HASH_KEY,
+  // RESEND_WEBHOOK_SECRET, STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET.
+  // Without STRIPE_API_KEY the server is free: no trial, payment or deletion of unpaid accounts.
+  // Without ADMIN_SECRET every admin route is a 401. Without the sign-in secrets
+  // (`signInConfigured`, `src/signin.ts`) only the access-code path is served.
+  // Keep TURNSTILE_SECRET set while the check is off, so turning it on is the switch alone.
+
+  // `TURNSTILE_SITE_KEY` is public by construction (rendered into pages); empty
+  // means not configured. `TURNSTILE_CHECK`: only the exact string `"off"` drops
+  // the widget and siteverify; the per-address and per-IP budgets stay.
+  // `MAIL_ORIGIN`: mail has no request, so its links and images name this (`src/mail.ts`).
+  "vars": {
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAE7mtqZKgzs5DM5B",
+    "SIGN_IN_FROM": "sign-in@rolerecord.com",
+    "TURNSTILE_CHECK": "on",
+    "MAIL_ORIGIN": "https://app.rolerecord.com"
+  },
+
+  // Custom domains, not route patterns: Cloudflare creates their DNS records and
+  // certificates. Every URL but a mail's comes from the request origin.
+  // `career.graphlog.ai` only redirects to `app.rolerecord.com` (`MOVED_HOSTS`, `src/index.ts`).
+  "routes": [
+    { "pattern": "app.rolerecord.com", "custom_domain": true },
+    { "pattern": "career.graphlog.ai", "custom_domain": true }
+  ],
+
+  // Daily: growth totals (`src/growth.ts`), payment mails and deletions (`src/hosting.ts`).
+  "triggers": { "crons": ["0 4 * * *"] },
+
+  // The custom domain is the only address: no workers.dev host, no preview URLs.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // Durable Objects cannot be listed, so `Registry` is the list of who is enrolled.
+  // A class cannot be switched to SQLite later, so each new class needs its own
+  // `new_sqlite_classes` migration tag.
+  "durable_objects": {
+    "bindings": [
+      { "name": "TENANT", "class_name": "Tenant" },
+      { "name": "REGISTRY", "class_name": "Registry" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Tenant"] },
+    { "tag": "v2", "new_sqlite_classes": ["Registry"] }
+  ],
+
+  // The OAuth provider looks for this binding by that literal name. It holds
+  // clients, grants and tokens as digests; nothing of anybody's graph.
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "e03c12e442a241d699271830525e041f" }
+  ],
+
+  // A jurisdiction-restricted bucket (`-J eu`), not a location hint: reachable
+  // only under `cf-r2-jurisdiction: eu`, and this `jurisdiction` field resolves to it.
+  // `r2-lifecycle.json` deletes each copy after 7 days; `npm run deploy` applies it.
+  "r2_buckets": [
+    { "binding": "DUMPS", "bucket_name": "graphlog-next-dumps", "jurisdiction": "eu" }
+  ],
+
+  // `period` may only be 10 or 60, so the limits are per minute
+  // (`src/ratelimit.ts` has the trade-offs). Each `namespace_id` is unique on the
+  // account, so another Worker cannot share a bucket with this one.
+  "ratelimits": [
+    { "name": "RL_AUTHORIZE", "namespace_id": "2901", "simple": { "limit": 7, "period": 60 } },
+    { "name": "RL_CONSENT", "namespace_id": "2902", "simple": { "limit": 10, "period": 60 } },
+    { "name": "RL_TOKEN", "namespace_id": "2903", "simple": { "limit": 4, "period": 60 } },
+    { "name": "RL_REGISTER", "namespace_id": "2904", "simple": { "limit": 2, "period": 60 } },
+    { "name": "RL_MCP", "namespace_id": "2905", "simple": { "limit": 60, "period": 60 } },
+
+    // Sending a code costs money and sender reputation: one budget per calling
+    // IP here, one per address per day in the registry.
+    { "name": "RL_SIGNIN_IP", "namespace_id": "5702", "simple": { "limit": 2, "period": 60 } }
+  ],
+
+  // `invocation_logs: false` drops the record carrying the client IP;
+  // `redact_query_string` strips query strings from all records. Traces stay off:
+  // a trace is a per-request record, against `docs/hosting/data-promises.md`.
+  // `test/observability.test.ts` checks this block against the deployed settings.
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
+
+  // `--env staging`: Worker `graphlog-next-staging`, its own storage
+  // (`docs/hosting/deploy.md#staging`). An environment inherits no
+  // vars or bindings, so it repeats them; `scripts/staging.test.mjs` C1409 holds it to the above.
+  "env": {
+    "staging": {
+      "vars": {
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAE7mtqZKgzs5DM5B",
+        "SIGN_IN_FROM": "sign-in@rolerecord.com",
+        "TURNSTILE_CHECK": "on",
+        "MAIL_ORIGIN": "https://app-staging.rolerecord.com"
+      },
+      "routes": [{ "pattern": "app-staging.rolerecord.com", "custom_domain": true }],
+      "durable_objects": {
+        "bindings": [
+          { "name": "TENANT", "class_name": "Tenant" },
+          { "name": "REGISTRY", "class_name": "Registry" }
+        ]
+      },
+      "kv_namespaces": [
+        { "binding": "OAUTH_KV", "id": "b71d3eb06f9b4a889dbfba52c6cae239" }
+      ],
+      "r2_buckets": [
+        { "binding": "DUMPS", "bucket_name": "graphlog-next-staging-dumps", "jurisdiction": "eu" }
+      ],
+      "ratelimits": [
+        { "name": "RL_AUTHORIZE", "namespace_id": "2911", "simple": { "limit": 7, "period": 60 } },
+        { "name": "RL_CONSENT", "namespace_id": "2912", "simple": { "limit": 10, "period": 60 } },
+        { "name": "RL_TOKEN", "namespace_id": "2913", "simple": { "limit": 4, "period": 60 } },
+        { "name": "RL_REGISTER", "namespace_id": "2914", "simple": { "limit": 2, "period": 60 } },
+        { "name": "RL_MCP", "namespace_id": "2915", "simple": { "limit": 60, "period": 60 } },
+        { "name": "RL_SIGNIN_IP", "namespace_id": "5712", "simple": { "limit": 2, "period": 60 } }
+      ]
+    }
+  }
+}

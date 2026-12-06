@@ -1,0 +1,6 @@
+Your RoleRecord subscription is confirmed
+
+Thank you. Your RoleRecord hosting is paid until 6 December 2027 and renews each year for USD 20, VAT included. Stripe sends your receipt and a notice before each renewal, and lets you cancel or change your payment details.
+
+You can withdraw within 14 days, until 20 December 2026, and get your payment back in full:
+https://app.rolerecord.com/account/withdraw

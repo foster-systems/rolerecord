@@ -1,0 +1,8 @@
+# Wrangler's local state: the simulated Durable Object storage that
+# `wrangler dev` and the test runtime write, and its build cache. Never a
+# person's real graph - but never worth committing either.
+.wrangler/
+# Local secrets for `wrangler dev`. Nothing in this repository should ever have
+# put one here; the line exists so that nothing ever does.
+.dev.vars
+.dev.vars.*

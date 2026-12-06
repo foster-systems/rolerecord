@@ -1,0 +1,23 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+probe/render-delivery/probe.pdf
+scratch.md
+
+# Agent worktrees, never content
+.claude/worktrees/
+
+# Wrangler local cache
+.wrangler/
+
+# Test worker sessions, never content
+.test-sessions/
+__pycache__/
+
+# Screenshots from npm run design
+.design/
+
+# Test report from make tests
+tests-report/

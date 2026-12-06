@@ -1,0 +1,5 @@
+RoleRecord daily run failed
+
+The daily hosting run of 5 January 2027 could not finish:
+
+payment mail 1 for 00000000-0000-4000-8000-000000000000: Resend answered 500

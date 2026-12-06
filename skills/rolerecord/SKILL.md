@@ -1,19 +1,19 @@
 ---
-name: graphlog-career
-description: Works on a career record. Use for anything about Graphlog or someone's career: what they or their team did, CVs, cover letters, logging wins, reviews, interviews, job search. Needs the connector.
-license: Apache-2.0
+name: rolerecord
+description: Works on a career record. Use for anything about RoleRecord or someone's career: what they or their team did, CVs, cover letters, logging wins, reviews, interviews, job search. Needs the connector.
+license: AGPL-3.0-only
 ---
 
-# Graphlog Career
+# RoleRecord
 
-The Graphlog Career connector keeps this person's career record: their master
+The RoleRecord connector keeps this person's career record: their master
 CV, built once, kept current, and the source of every CV, letter and answer
 about their career. Its tools and schema say what each part does. This skill
 suggests a way to work and says what success looks like. How you get there is
 yours.
 
 When the connector's tools are missing, the whole reply is that this needs
-the Graphlog Career connector, added and connected in their assistant.
+the RoleRecord connector, added and connected in their assistant.
 
 ## How to work
 
@@ -52,7 +52,7 @@ Guidelines for every use case:
 | share a CV, LinkedIn or notes, or have no record yet | Onboarding |
 | tell what happened at work, or open their weekly check-in | Weekly check-in |
 | share a job posting, or ask for a CV or cover letter | Tailored CV |
-| ask what Graphlog does or how to use it | Help |
+| ask what RoleRecord does or how to use it | Help |
 
 Anything else, a question, a correction or an export, is answered from the
 record. When they ask to see their record, call `show_career_record`. That is

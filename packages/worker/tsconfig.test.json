@@ -1,0 +1,15 @@
+{
+  // The tests, checked, for the same reason `packages/core/tsconfig.test.json`
+  // exists: vitest transpiles without checking, so a test that asserted the wrong type
+  // would run happily. The extra `types` entry is what declares the
+  // `cloudflare:test` module the Workers pool injects.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/vitest-plugin/types"]
+  },
+  "include": [
+    "test/**/*.ts",
+    "src/env.d.ts",
+    "worker-configuration.d.ts"
+  ]
+}

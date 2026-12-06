@@ -1,0 +1,147 @@
+{
+  "server": {
+    "title": "RoleRecord",
+    "description": "One person's career record."
+  },
+  "instructions": [
+    "RoleRecord keeps a person's career record: education, work history with its companies, roles, projects and results, career breaks, skills, certifications, languages, interview stories, goals, and comments on the record itself, such as work on it left unfinished. It is stored on the server, so every conversation with this connector reads the same record.",
+    "",
+    "It is the source when they write a CV or cover letter for a job posting, look for jobs that fit, prepare for an interview or a performance review, or note what happened at work.",
+    "",
+    "Tools, by what they work on:",
+    "- Its home: show_career_home.",
+    "- The record: get_career_record, save_career_record, check_career_record, show_career_record.",
+    "- Its versions: save_career_record, restore_career_version and import_career_record each store a new version and keep the one they replace; list_career_versions and restore_career_version work on the kept ones.",
+    "- Its file: export_career_record and import_career_record.",
+    "- Its schema: get_career_schema and the resource rolerecord://schema, the same schema as save_career_record's $defs.record."
+  ],
+  "tools": {
+    "show_career_home": {
+      "title": "RoleRecord",
+      "description": "Show the person RoleRecord's home, a card in the conversation on clients with interactive views: where their career record stands, and buttons, each copying a request for them to paste into their message. It serves a message that is just \"RoleRecord\". Returns one line of facts: the record's version, when it was saved and its count of record comments, and, where hosting is paid, when access ends and where to pay."
+    },
+    "get_career_record": {
+      "title": "Read career record",
+      "description": "Read this person's whole career record. It serves any question about their work and anything written from it. Returns {version, updatedAt, experience, record}. version 0 with empty sections means nothing is stored yet. experience is the years and months the stored dates add up to as of today, in total and per role, with a line for each date it could not count."
+    },
+    "save_career_record": {
+      "title": "Save career record",
+      "description": "Store changes to the career record: what they hand over as a source (a CV, a LinkedIn export, notes) or tell about their work. It takes changes, each a path into the record as get_career_record returned it at baseVersion and the value to put there, with baseVersion and a note; everything changes does not name stays as stored. A path names header, lastCheckIn, a whole section such as roles, an item such as comments[3], or a part of one such as roles[0].projects[2]; indexes from one past a list's last item add items there, in turn, a null value removes what the path names, and no path lies inside another. A field the schema does not know is dropped first. The save is refused when the record changed since baseVersion, when a path names nothing stored, or when the record the changes make breaks the schema, and the refusal names the path or field; a refused save stores nothing. While the account is read-only every save is refused, and the refusal says when access ended, when the record is deleted and where to pay. Returns {version, stored, changed, hints}: stored counts each section now and before; changed names each part this save changed with how many of its items or header fields are new, edited or removed, and a part it left as it was is not named; hints name what was dropped, a blank headline and each item with no date.",
+      "arguments": {
+        "baseVersion": "The version get_career_record returned.",
+        "note": "What changed in this save, such as \"added the Premco role and its results\".",
+        "changes": "What this save changes, each a path and its value.",
+        "path": "Where in the record, such as roles[0].projects[2].",
+        "value": "What goes at path, in the shape $defs.record gives that place."
+      }
+    },
+    "check_career_record": {
+      "title": "Check career record",
+      "description": "Check a whole career record without storing it: whether it fits the schema, what a save would drop from it, and what each entry leaves empty. It serves a check of a draft. A record that breaks the schema is refused as a save is. Returns {hints, empty}: hints as save_career_record gives them; empty maps each entry, by its path such as certifications[1] or roles[0].projects[2], to the schema fields it holds no value in, and leaves out an entry that fills them all.",
+      "arguments": {
+        "record": "The whole career record, in the shape get_career_record returns."
+      }
+    },
+    "show_career_record": {
+      "title": "Show career record",
+      "description": "Show the person their whole career record. Calling it shows it to them: where the client shows interactive views, it opens the record view, a card in the conversation that opens, full screen, to the record page: every section, each role with its projects inside it, each result under the work that produced it, gaps marked, and the record comments. There they edit, add and delete entries, unless the account is read-only, when the page says so; each save they make there is a new version, noted as made on the record page. It serves a request to see their record, and their check that the record is true and complete. Returns a line with the version and the count per section, then the same record as the HTML page, for clients that show no views."
+    },
+    "list_career_versions": {
+      "title": "List record versions",
+      "description": "List the kept versions of the career record, newest first: each with its version number, when it was saved and the note that came with it. Seven are kept; an older one is gone. It serves questions about what changed and when, and gives the version numbers restore_career_version takes. Returns {current, versions}; current is 0 when nothing is stored yet."
+    },
+    "restore_career_version": {
+      "title": "Restore a record version",
+      "description": "Make a kept version the current career record again, noted 'restored version N', so a restore can itself be undone. It serves undoing a change or going back to an earlier state. A version that is not kept is refused with the range that is; a read-only account restores nothing. Returns {version, stored, changed}: save_career_record's result without hints.",
+      "arguments": {
+        "version": "The kept version to make current again, as list_career_versions numbers it."
+      }
+    },
+    "export_career_record": {
+      "title": "Export career record",
+      "description": "Export the whole career record as one JSON file for the person to keep. It serves a request for a copy or a backup of the record, or to move it to another account. Returns one line naming the file, its size and the record version, and the file itself: {tenantId, exportedAt, schemaVersion, record}."
+    },
+    "import_career_record": {
+      "title": "Import career record",
+      "description": "Replace the stored career record with the one in an export file. It serves restoring or moving in an export file. A file this build cannot read is refused with the reason, and nothing changes; neither does it on a read-only account. Returns {version, stored, changed, hints} as save_career_record does.",
+      "arguments": {
+        "export": "The whole file exactly as export_career_record produced it."
+      }
+    },
+    "get_career_schema": {
+      "title": "Read career record schema",
+      "description": "Return the career record's JSON Schema: every section and every field, with what each holds, its format and when it is absent. It serves questions about what the career record can keep and what a field accepts."
+    }
+  },
+  "resources": {
+    "rolerecord://schema": {
+      "title": "Career record schema",
+      "description": "The JSON Schema of the career record."
+    },
+    "ui://rolerecord/career-record": {
+      "title": "Career record page",
+      "description": "The interactive view of the career record that show_career_record opens."
+    },
+    "ui://rolerecord/home": {
+      "title": "RoleRecord home",
+      "description": "The interactive view of RoleRecord's home that show_career_home opens."
+    }
+  },
+  "view": {
+    "context": "On the career record page the person saved these changes themselves: {saves}",
+    "save": "{verb} {what} at {path}, saved as version {version}.",
+    "note": "{verb} on the record page: {what}",
+    "verbs": { "edit": "Edited", "add": "Added", "delete": "Deleted" },
+    "open": "Still marked open: {gaps}.",
+    "cleared": "No longer open, by what they entered: {gaps}.",
+    "gaps": { "no_baseline": "no baseline", "no_own_part": "own part not stated", "no_date": "no date" }
+  },
+  "home": {
+    "brand": "RoleRecord",
+    "title": "What shall we work on?",
+    "empty": "Your career record is empty. It starts from a CV, a LinkedIn export or a few notes.",
+    "record": "Career record: version {version}, saved {date}.",
+    "comment": "1 record comment.",
+    "comments": "{n} record comments.",
+    "use": [
+      {
+        "label": "What needs me now",
+        "prompt": "What needs my attention in my career record?"
+      },
+      {
+        "label": "Log news",
+        "prompt": "I have news about my work to log."
+      },
+      {
+        "label": "Tailor a CV",
+        "prompt": "Tailor a CV for a job posting. I will paste the posting next."
+      },
+      {
+        "label": "Weekly check-in",
+        "prompt": "Let's do my weekly check-in."
+      }
+    ],
+    "start": [
+      {
+        "label": "Build my record",
+        "prompt": "Help me build my career record. I will share my CV or LinkedIn export."
+      },
+      {
+        "label": "What RoleRecord does",
+        "prompt": "What can RoleRecord do for me, and what should I say to it?"
+      }
+    ],
+    "hint": "Tap one to copy it, then paste it into your message and send.",
+    "copied": "Copied. Paste it into your message and send.",
+    "manual": "Copy the selected words, then paste them into your message and send.",
+    "unreadable": "RoleRecord could not be read."
+  },
+  "access": {
+    "trial": "Free trial until {date}.",
+    "renews": "Hosting is paid and renews on {date}.",
+    "ends": "Hosting is paid until {date} and does not renew.",
+    "ended": "Access ended on {ended}. The career record is read-only until it is deleted on {deleteAt}.",
+    "pay": "Pay USD 20 a year",
+    "refusal": "Access ended on {ended}, so this career record is read-only, and it is deleted on {deleteAt}. To save changes again, pay USD 20 a year at {url}. Reading, showing, checking and exporting it still work."
+  }
+}

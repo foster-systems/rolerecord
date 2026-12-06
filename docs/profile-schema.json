@@ -1,0 +1,560 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rolerecord.com/schema/profile/9",
+  "title": "Career record",
+  "description": "One person's whole career record. Where an item sits says what it belongs to.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "roles",
+    "careerBreaks",
+    "education",
+    "projects",
+    "skills",
+    "certifications",
+    "languages",
+    "stories",
+    "goals"
+  ],
+  "properties": {
+    "header": {
+      "type": "object",
+      "description": "Who they are professionally today.",
+      "additionalProperties": false,
+      "required": ["headline", "summary"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Their name as they want it on a CV, such as \"Anna Miller\"; absent until they give it."
+        },
+        "headline": {
+          "type": "string",
+          "description": "The line that says what they do now, in their own words, such as \"Backend engineer, payments\"."
+        },
+        "summary": {
+          "type": "string",
+          "description": "The opening paragraph of a CV: what they do and what they are known for."
+        },
+        "location": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Where they are based, as the source writes it, such as \"Warsaw, Poland\"; absent when no source says."
+        },
+        "industry": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The industry they work in, such as \"fintech\" or \"public healthcare\"; absent when no source says."
+        }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "description": "Every role they have held: one entry per title at an organization.",
+      "items": {
+        "type": "object",
+        "description": "One role; two at one organization each repeat its name.",
+        "additionalProperties": false,
+        "required": ["title", "organization", "description", "skills", "results", "projects"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The title as the source writes it, such as \"Senior Backend Engineer\"."
+          },
+          "organization": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The name of the employer or client the role was at."
+          },
+          "employmentType": {
+            "type": "string",
+            "enum": [
+              "full_time",
+              "part_time",
+              "contract",
+              "freelance",
+              "internship",
+              "self_employed",
+              "volunteer",
+              "temporary",
+              "apprenticeship"
+            ],
+            "description": "How they were engaged; absent when the source neither says nor plainly shows it."
+          },
+          "location": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Where the role was based, as the source writes it, such as \"Warsaw, Poland\" or \"Remote\"; absent when the source gives none."
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When the role began, written to the precision the source gives: YYYY, YYYY-MM or YYYY-MM-DD; absent when the source gives no date."
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When the role ended, to the precision the source gives; absent while the role is current."
+          },
+          "description": {
+            "type": "string",
+            "description": "What they were responsible for in the role, in the words the source uses."
+          },
+          "skills": {
+            "type": "array",
+            "description": "Each skill from the top-level list that this role's title or a source's lines about the role itself, not its projects, show; empty when none does.",
+            "items": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "One skill's name."
+            }
+          },
+          "results": {
+            "type": "array",
+            "description": "What came of the work there, one entry each.",
+            "items": {
+              "$ref": "#/$defs/result"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "description": "The projects run inside this role.",
+            "items": {
+              "$ref": "#/$defs/project"
+            }
+          }
+        }
+      }
+    },
+    "careerBreaks": {
+      "type": "array",
+      "description": "Every stretch away from paid work, one entry each.",
+      "items": {
+        "type": "object",
+        "description": "One break.",
+        "additionalProperties": false,
+        "required": ["type", "description"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["study", "travel", "layoff", "relocation", "sabbatical", "other"],
+            "description": "What the break was for, as the closest of these words; anything else, including a break taken for their own health or for people they care for, is other."
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When the break began, to the precision the source gives; absent when the source gives no date."
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When the break ended, to the precision the source gives; absent while it is still going on."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the break was and what they did with the time, as much as the source says and in the words they use for it."
+          }
+        }
+      }
+    },
+    "education": {
+      "type": "array",
+      "description": "Every course of study: one entry per qualification at an institution.",
+      "items": {
+        "type": "object",
+        "description": "One course of study.",
+        "additionalProperties": false,
+        "required": ["institution", "description", "skills"],
+        "properties": {
+          "institution": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The name of the school, university or academy."
+          },
+          "degree": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The qualification as the source writes it, such as \"MSc\" or \"Engineer's degree\"; absent when the source names none."
+          },
+          "field": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "What the course was in, such as \"Computer Science\"; absent when the source does not say."
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When the course began, to the precision the source gives; absent when the source gives no date."
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When the course ended, to the precision the source gives; absent while it is still running."
+          },
+          "grade": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The final mark, class or distinction the source states, in its own words; absent when it states none."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the course covered or what they did on it, in the words the source uses."
+          },
+          "skills": {
+            "type": "array",
+            "description": "Each skill from the top-level list that this course's name or a source's lines about it show; empty when none does.",
+            "items": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "One skill's name."
+            }
+          }
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "description": "The projects that belong to no role: freelance work, open source, a side project.",
+      "items": {
+        "$ref": "#/$defs/project"
+      }
+    },
+    "skills": {
+      "type": "array",
+      "description": "Every skill their career shows, as names: each one a source lists, and each one a role, project, course or certification names that no listed one covers. The list a CV's skills block renders from. A name or a source's line shows a skill when what it describes is that skill or part of it, whatever its words.",
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "The name of one skill as the source writes it, such as \"PostgreSQL\" or \"incident response\"."
+      }
+    },
+    "certifications": {
+      "type": "array",
+      "description": "Every certification they hold, one entry per title, licences and professional registrations included.",
+      "items": {
+        "type": "object",
+        "description": "One certification.",
+        "additionalProperties": false,
+        "required": ["name", "skills"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The title on it, such as \"AWS Certified Solutions Architect - Associate\"."
+          },
+          "issuer": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The body that awarded it, as a source names it; absent when none does."
+          },
+          "issued": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When it was awarded, to the precision the source gives; absent when the source gives no date."
+          },
+          "expires": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When it runs out, to the precision the source gives; absent when the source gives no expiry."
+          },
+          "identifier": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The number printed on it; absent when the source gives none."
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https?://\\S+$",
+            "description": "The page that shows it, as a whole http or https address; absent when the source gives none."
+          },
+          "skills": {
+            "type": "array",
+            "description": "Each skill from the top-level list that this certification's name or a source's lines about it show; empty when none does.",
+            "items": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "One skill's name."
+            }
+          }
+        }
+      }
+    },
+    "languages": {
+      "type": "array",
+      "description": "Every language they speak, one entry each.",
+      "items": {
+        "type": "object",
+        "description": "One language.",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The language's name, such as \"Polish\"."
+          },
+          "proficiency": {
+            "type": "string",
+            "enum": [
+              "elementary",
+              "limited_working",
+              "professional_working",
+              "full_professional",
+              "native_or_bilingual"
+            ],
+            "description": "How well they use it, as the closest of these levels; absent when no source says."
+          },
+          "level": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "What the source itself says about the level, in its own words, such as \"B2\", \"C1\" or \"working\"; absent when it says nothing about the level."
+          }
+        }
+      }
+    },
+    "stories": {
+      "type": "array",
+      "description": "Every STAR story they can tell in an interview, one entry each.",
+      "items": {
+        "type": "object",
+        "description": "One story from their own work.",
+        "additionalProperties": false,
+        "required": ["title"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "A short name for the story, such as \"The migration that had to happen over one weekend\"."
+          },
+          "situation": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Where they were and what was going on when it started; absent when they did not tell it."
+          },
+          "task": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "What they had to do about it, and what was riding on it; absent when they did not tell it."
+          },
+          "action": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "What they themselves did, step by step; absent when they did not tell it."
+          },
+          "result": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "How it turned out, with the number when there is one, and what they learned from it; absent when they did not tell it."
+          }
+        }
+      }
+    },
+    "goals": {
+      "type": "array",
+      "description": "What they are aiming at next: one entry per direction they name or weigh, even before they choose.",
+      "items": {
+        "type": "object",
+        "description": "One thing they are working towards, and the shape of the work it means: only the titles, industries, ways of working, places and dates they give for this goal.",
+        "additionalProperties": false,
+        "required": [
+          "statement",
+          "targetTitles",
+          "targetIndustries",
+          "workModes",
+          "locations",
+          "status"
+        ],
+        "properties": {
+          "statement": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "What they want next, in their own words, as settled as they put it."
+          },
+          "targetTitles": {
+            "type": "array",
+            "description": "The job titles they are aiming for.",
+            "items": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "One title they would take, such as \"Staff Engineer\"."
+            }
+          },
+          "targetIndustries": {
+            "type": "array",
+            "description": "The industries they want to work in.",
+            "items": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "One industry they would work in, such as \"climate tech\"."
+            }
+          },
+          "workModes": {
+            "type": "array",
+            "description": "The ways of working they will take.",
+            "items": {
+              "type": "string",
+              "enum": ["remote", "hybrid", "on_site"],
+              "description": "One way of working they will take."
+            }
+          },
+          "locations": {
+            "type": "array",
+            "description": "The places they would work from or move to.",
+            "items": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "One place they would work from, such as \"Warsaw\" or \"anywhere in the EU\"."
+            }
+          },
+          "horizon": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When they want to be there by: a calendar date they name, to its precision; absent when they name none, since a date counted from a span is one they never gave."
+          },
+          "availableFrom": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "The first date they could start, to the precision they give; absent when they give no date."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "reached", "dropped"],
+            "default": "active",
+            "description": "Where the goal stands: one they are working on or still exploring is active."
+          }
+        }
+      }
+    },
+    "lastCheckIn": {
+      "type": "string",
+      "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+      "description": "When they last checked in with their week at work, YYYY, YYYY-MM or YYYY-MM-DD; absent before the first."
+    },
+    "comments": {
+      "type": "array",
+      "description": "Record comments: facts about the record and its state that no single field holds, one each, such as what was settled when their sources disagreed or work on the record left unfinished. Absent or [] when there are none.",
+      "items": {
+        "type": "object",
+        "description": "One comment about the record.",
+        "additionalProperties": false,
+        "required": ["about", "note"],
+        "properties": {
+          "about": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "What in the record it concerns, in words, such as \"the title of the 2016-2019 role at Harbourline\" or \"the whole record\"."
+          },
+          "note": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The fact, such as \"CV 2021 says Lead Engineer, LinkedIn says Senior Engineer; they confirmed Senior Engineer.\""
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+            "description": "When it was noted or confirmed, YYYY, YYYY-MM or YYYY-MM-DD; absent when unknown."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "project": {
+      "type": "object",
+      "description": "One named piece of work.",
+      "additionalProperties": false,
+      "required": ["name", "description", "skills", "results"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "What the project is called, as the source calls it."
+        },
+        "organization": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Who the project was for: the client, the community or the body behind it; absent when it was for the employer the role names, or for no one else."
+        },
+        "start": {
+          "type": "string",
+          "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+          "description": "When work on the project began, to the precision the source gives; absent when the source gives no date."
+        },
+        "end": {
+          "type": "string",
+          "pattern": "^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?$",
+          "description": "When work on the project ended, to the precision the source gives; absent while it is still running."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the project was and what their part in it was, in the words the source uses."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://\\S+$",
+          "description": "The public page for the project, as a whole http or https address; absent when it has none."
+        },
+        "skills": {
+          "type": "array",
+          "description": "Each skill from the top-level list that this project's name or a source's lines about it show; empty when none does.",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "One skill's name."
+          }
+        },
+        "results": {
+          "type": "array",
+          "description": "What came of the project, one entry each.",
+          "items": {
+            "$ref": "#/$defs/result"
+          }
+        }
+      }
+    },
+    "result": {
+      "description": "One thing the work changed: what changed, by how much, from what to what when it is known, and when it happened where the work's own dates do not say - \"cut cloud cost by 20% (EUR 50k to 40k a year, 2023)\", \"revenue 1.5x in the 18 months to March 2024\". A line of text when it is theirs and nothing about it is open, a result object when it is a team's or a question about it was left open.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The result in words."
+        },
+        {
+          "type": "object",
+          "description": "The result with its parts apart.",
+          "additionalProperties": false,
+          "required": ["result", "whose", "gaps"],
+          "properties": {
+            "result": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "What changed, in their words; for a team's result, what the team changed; with no_baseline, the figure as it is now."
+            },
+            "whose": {
+              "type": "string",
+              "enum": ["theirs", "team"],
+              "description": "Whose result it is, by their words for it. theirs: they put it as their own, \"I\", \"my\" or \"mine\". team: anything else - they put it as \"we\", \"our\", a team's or colleagues', or their own part in it is unknown."
+            },
+            "contribution": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "Their own part in a team's result, only as they name it, such as \"wrote the rollback runbook and ran the first drill\"; absent when they name none."
+            },
+            "gaps": {
+              "type": "array",
+              "description": "What they were asked about it and skipped or did not know, one entry each, [] when nothing is open.",
+              "items": {
+                "type": "string",
+                "enum": ["no_baseline", "no_own_part", "no_date"],
+                "description": "One question left open: no_baseline, nothing to compare the number with; no_own_part, a team's result with no contribution; no_date, when it happened is not known and the work's own dates do not say."
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "@graphlog/worker",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The hosted MCP server on Cloudflare Workers: one Durable Object with its own SQLite per person, in the EU jurisdiction.",
+  "main": "./src/index.ts",
+  "scripts": {
+    "deploy": "wrangler deploy && wrangler r2 bucket lifecycle set graphlog-next-dumps --file r2-lifecycle.json -J eu -y",
+    "deploy:staging": "wrangler deploy --env staging && wrangler r2 bucket lifecycle set graphlog-next-staging-dumps --file r2-lifecycle.json -J eu -y",
+    "dev": "wrangler dev",
+    "types": "wrangler types"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.2.4",
+    "@graphlog/core": "*",
+    "@modelcontextprotocol/sdk": "1.32.0",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.4.8",
+    "wrangler": "4.153.0"
+  }
+}

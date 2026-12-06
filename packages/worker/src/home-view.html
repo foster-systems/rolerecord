@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RoleRecord</title>
+<style>
+:root{color-scheme:light dark;
+--fg:var(--color-text-primary,light-dark(#141413,#faf9f5));--mut:var(--color-text-tertiary,light-dark(#73726c,#9c9a92));
+--card:var(--color-background-primary,light-dark(#ffffff,#30302e));--soft:var(--color-background-secondary,light-dark(#f5f4ed,#262624));
+--line:var(--color-border-tertiary,light-dark(rgb(31 30 29/.15),rgb(222 220 209/.15)));--hover:var(--color-border-secondary,light-dark(rgb(31 30 29/.3),rgb(222 220 209/.3)));
+--acc:light-dark(#0b7a67,#3fc2a8);--ring:light-dark(rgb(11 122 103/.35),rgb(63 194 168/.4));--warn:var(--color-text-danger,light-dark(#7f2c28,#ee8884))}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+html,body{margin:0;background:transparent;color:var(--fg);font-family:var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif);font-size:var(--font-text-md-size,16px);line-height:1.45}
+main{padding:20px 20px 22px}
+.brand{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--font-text-sm-size,14px);font-weight:600;color:var(--acc)}
+.brand svg{width:18px;height:18px}
+h1{margin:10px 0 6px;font-size:var(--font-heading-xl-size,24px);line-height:1.25;font-weight:600}
+.facts{margin:0;padding:0;list-style:none;color:var(--mut);font-size:var(--font-text-sm-size,14px)}
+.facts li{margin:2px 0}
+.prompts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px;margin-top:18px}
+.prompts button{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;text-align:left;font:inherit;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:var(--border-radius-xl,12px);padding:12px 14px;cursor:pointer}
+.prompts button:hover{border-color:var(--hover)}
+.prompts button:focus-visible{outline:3px solid var(--ring);outline-offset:1px}
+.prompts b{font-weight:600;font-size:var(--font-text-sm-size,14px);padding-right:26px}
+.prompts span{color:var(--mut);font-size:var(--font-text-sm-size,14px)}
+.prompts svg{position:absolute;top:12px;right:12px;width:16px;height:16px;color:var(--mut)}
+.prompts button.copied{border-color:var(--acc)}
+.prompts button.copied span,.prompts button.copied svg{color:var(--acc)}
+.access{margin:10px 0 0;font-size:var(--font-text-sm-size,14px)}
+.access a{color:var(--acc);font-weight:600;margin-left:4px}
+.hint{margin:10px 0 0;color:var(--mut);font-size:var(--font-text-xs-size,12px)}
+.hint.manual{color:var(--fg);font-size:var(--font-text-sm-size,14px)}
+.err{color:var(--warn);font-weight:600;margin:0}
+.sk{background:var(--line);border-radius:6px;height:14px;margin:10px 0}
+.sk.big{height:24px;width:55%}
+</style>
+</head><body>
+<div id="page"><main aria-label="Loading RoleRecord"><div class="sk big"></div><div class="sk"></div><div class="sk"></div></main></div>
+<script type="application/json" id="text">/*HOME_TEXT*/</script>
+<script>
+(() => {
+  'use strict';
+  const TEXT = JSON.parse(document.getElementById('text').textContent);
+  const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, key) => String(values[key]));
+  const root = document.getElementById('page');
+  const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+  let nextId = 1;
+  const pending = new Map();
+
+  // --- the host, over JSON-RPC by postMessage (MCP Apps 2026-01-26) ---
+  function send(message) {
+    window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+  }
+  function request(method, params) {
+    const id = nextId++;
+    send({ id, method, params });
+    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+  }
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent) return;
+    const m = event.data;
+    if (m === null || typeof m !== 'object' || m.jsonrpc !== '2.0') return;
+    if (m.method === undefined && pending.has(m.id)) {
+      const waiting = pending.get(m.id);
+      pending.delete(m.id);
+      if (m.error) waiting.reject(new Error(m.error.message));
+      else waiting.resolve(m.result);
+      return;
+    }
+    if (m.method === 'ui/notifications/tool-result') show(m.params);
+    else if (m.method === 'ui/notifications/host-context-changed') useContext(m.params);
+    else if (m.id !== undefined && (m.method === 'ping' || m.method === 'ui/resource-teardown')) send({ id: m.id, result: {} });
+  });
+  function useContext(context) {
+    if (!context) return;
+    if (context.theme === 'light' || context.theme === 'dark') document.documentElement.dataset.theme = context.theme;
+    for (const [name, value] of Object.entries((context.styles && context.styles.variables) || {})) {
+      if (value) document.documentElement.style.setProperty(name, value);
+    }
+    if (context.safeAreaInsets) {
+      const { top = 0, right = 0, bottom = 0, left = 0 } = context.safeAreaInsets;
+      root.style.padding = `${top}px ${right}px ${bottom}px ${left}px`;
+    }
+  }
+  new ResizeObserver(() => {
+    const box = document.body.getBoundingClientRect();
+    send({ method: 'ui/notifications/size-changed', params: { width: Math.ceil(box.width), height: Math.ceil(box.height) } });
+  }).observe(document.body);
+
+  // --- the home ---
+  const longDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  function facts(home) {
+    if (home.version === 0) return [TEXT.empty];
+    const lines = [fill(TEXT.record, { version: home.version, date: longDate(home.updatedAt) })];
+    if (home.comments > 0) lines.push(fill(home.comments === 1 ? TEXT.comment : TEXT.comments, { n: home.comments }));
+    return lines;
+  }
+  function show(result) {
+    const home = result && result.structuredContent;
+    if (!home || typeof home.version !== 'number') {
+      const first = (result && result.content || []).find((block) => block.type === 'text');
+      root.innerHTML = '<main><p class="err"></p></main>';
+      root.querySelector('.err').textContent = first ? String(first.text).replace(/^rolerecord: /, '') : TEXT.unreadable;
+      return;
+    }
+    root.innerHTML =
+      '<main><p class="brand"><svg viewBox="0 0 26 26" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="5" cy="21" r="3"/></g><g stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M11.5 5H23"/><path d="M11.5 13H18"/><path d="M11.5 21H21"/></g></svg></p>' +
+      '<h1></h1><ul class="facts"></ul><div class="prompts"></div><p class="hint" aria-live="polite"></p></main>';
+    root.querySelector('.brand').append(TEXT.brand);
+    root.querySelector('h1').textContent = TEXT.title;
+    root.querySelector('.hint').textContent = TEXT.hint;
+    root.querySelector('.facts').append(...facts(home).map((line) => Object.assign(document.createElement('li'), { textContent: line })));
+    if (home.access) root.querySelector('.facts').after(accessLine(home.access));
+    const prompts = root.querySelector('.prompts');
+    for (const one of home.version === 0 ? TEXT.start : TEXT.use) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.prompt = one.prompt;
+      button.innerHTML = COPY_ICON;
+      button.append(Object.assign(document.createElement('b'), { textContent: one.label }), Object.assign(document.createElement('span'), { textContent: one.prompt }));
+      button.addEventListener('click', () => pick(one, button));
+      prompts.append(button);
+    }
+  }
+  // A sandboxed view opens no window itself; the host opens the link.
+  function accessLine(access) {
+    const line = Object.assign(document.createElement('p'), { className: 'access', textContent: access.line });
+    if (access.payUrl) {
+      const link = Object.assign(document.createElement('a'), { href: access.payUrl, target: '_blank', rel: 'noopener', textContent: access.payLabel });
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        request('ui/open-link', { url: access.payUrl }).catch(() => {});
+      });
+      line.append(' ', link);
+    }
+    return line;
+  }
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (error) {}
+    const area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.append(area);
+    area.select();
+    let done = false;
+    try {
+      done = document.execCommand('copy');
+    } catch (error) {}
+    area.remove();
+    return done;
+  }
+  // Where the clipboard is closed, the prompt is selected for the person to copy.
+  async function pick(one, button) {
+    const hint = root.querySelector('.hint');
+    for (const other of root.querySelectorAll('.prompts button.copied')) reset(other);
+    if (await copy(one.prompt)) {
+      button.classList.add('copied');
+      button.querySelector('span').textContent = TEXT.copied;
+      hint.className = 'hint';
+      hint.textContent = TEXT.copied;
+      clearTimeout(button.timer);
+      button.timer = setTimeout(() => reset(button), 4000);
+      return;
+    }
+    hint.className = 'hint manual';
+    hint.textContent = TEXT.manual;
+    const range = document.createRange();
+    range.selectNodeContents(button.querySelector('span'));
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  }
+  function reset(button) {
+    button.classList.remove('copied');
+    button.querySelector('span').textContent = button.dataset.prompt;
+    const hint = root.querySelector('.hint');
+    if (hint.className === 'hint') hint.textContent = TEXT.hint;
+  }
+
+  request('ui/initialize', {
+    protocolVersion: '2026-01-26',
+    appInfo: { name: 'rolerecord-home', version: '1.0.0' },
+    appCapabilities: { availableDisplayModes: ['inline'] },
+  }).then((answer) => {
+    useContext(answer && answer.hostContext);
+    send({ method: 'ui/notifications/initialized', params: {} });
+  });
+})();
+</script>
+</body></html>

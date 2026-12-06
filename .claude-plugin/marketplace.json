@@ -1,8 +1,8 @@
 {
-  "name": "graphlog",
-  "description": "Graphlog Career: the connector that keeps your career record and the skill that tells your assistant what a good record, weekly check-in and tailored CV look like.",
-  "owner": { "name": "Graphlog", "email": "support@graphlog.ai" },
+  "name": "rolerecord",
+  "description": "RoleRecord: the connector that keeps your career record and the skill that tells your assistant what a good record, weekly check-in and tailored CV look like.",
+  "owner": { "name": "RoleRecord", "email": "support@rolerecord.com" },
   "plugins": [
-    { "name": "graphlog-career", "source": "./" }
+    { "name": "rolerecord", "source": "./" }
   ]
 }

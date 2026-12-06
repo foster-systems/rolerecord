@@ -1,0 +1,31 @@
+{
+  "name": "graphlog",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --build && tsc -p packages/core/tsconfig.test.json && tsc -p packages/worker/tsconfig.json && tsc -p packages/worker/tsconfig.test.json",
+    "build": "tsc --build",
+    "design": "node scripts/design.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.8",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.1",
+    "playwright": "1.63.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  },
+  "optionalDependencies": {
+    "@rolldown/binding-linux-x64-gnu": "^1.2.2",
+    "@rolldown/binding-wasm32-wasi": "^1.2.2"
+  }
+}

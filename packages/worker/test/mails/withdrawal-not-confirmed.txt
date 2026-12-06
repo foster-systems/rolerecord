@@ -1,0 +1,3 @@
+RoleRecord withdrawal not confirmed
+
+Account 00000000-0000-4000-8000-000000000000 withdrew, and its payment is refunded and its subscription cancelled, but the confirmation mail could not be sent. Send it by hand.

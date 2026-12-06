@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RoleRecord</title>
+<style>/*RECORD_STYLE*/</style>
+<style>
+/* Structure in the host's tokens (MCP Apps style variables), the page's own palette as the fallback; accents stay the page's. */
+:root[data-theme],:root:not([data-theme]){color-scheme:light dark;
+--bg:var(--color-background-secondary,light-dark(#fbfaf7,#171819));--fg:var(--color-text-primary,light-dark(#1f2328,#e8e6e1));
+--mut:var(--color-text-secondary,light-dark(#57606a,#a3a29c));--line:var(--color-border-tertiary,light-dark(#e6e2da,#31332f));
+--card:var(--color-background-primary,light-dark(#ffffff,#1f2123));--del:var(--color-text-danger,light-dark(#b42318,#f97066))}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+html,body{background:transparent}
+body{font-family:var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif)}
+button,input,textarea{font-family:inherit}
+main{padding-top:20px}
+.summary{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:10px;padding:18px 20px}
+.summary h1{font-size:20px;margin:2px 0 6px}
+.summary .eyebrow{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-weight:600}
+.open{margin-top:14px;background:var(--acc);color:var(--card);border:1px solid var(--acc);border-radius:999px;font-weight:600;font-size:14px;line-height:1.4;padding:8px 20px;cursor:pointer}
+.sk{background:var(--line);border-radius:6px;height:14px;margin:10px 0}
+.sk.big{height:22px;width:45%}
+.sk.mid{width:70%}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+form.edit .opt{position:relative;display:inline-flex;margin:0;font-weight:400;font-size:13px;color:var(--fg)}
+.opt input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.opt span{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;color:var(--fg);background:var(--bg)}
+.opt input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--card)}
+.opt input:focus-visible+span{outline:3px solid var(--acc-soft);outline-offset:1px}
+.ed{float:right;margin:0 0 6px 12px;background:none;border:1px solid var(--line);border-radius:6px;color:var(--acc);font-weight:600;font-size:12px;line-height:1.4;padding:2px 10px;cursor:pointer}
+li>.ed,td>.ed{float:none;margin:0 0 0 8px;padding:0 8px}
+.ed:hover,.add:hover{border-color:var(--acc)}
+.add{background:none;border:1px dashed var(--line);border-radius:6px;color:var(--acc);font-weight:600;font-size:13px;line-height:1.4;padding:4px 12px;margin:8px 8px 0 0;cursor:pointer}
+.adds{margin-top:4px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc-soft);outline-offset:1px}
+form.edit{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:16px 18px;margin:12px 0;font-size:14px}
+form.edit h3{margin:0 0 4px;font-size:16px}
+form.edit label{display:block;font-weight:600;font-size:13px;color:var(--mut);margin:12px 0 4px}
+form.edit input[type=text],form.edit input[type=url],form.edit textarea,form.edit select{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+form.edit input:focus,form.edit textarea:focus,form.edit select:focus{border-color:var(--acc)}
+form.edit textarea{resize:vertical;min-height:4.5em;overflow:hidden}
+form.edit .hint{font-weight:400;font-size:12px}
+form.edit fieldset{border:0;padding:0;margin:12px 0 0;min-width:0}
+form.edit legend{font-weight:600;font-size:13px;color:var(--mut);margin:0 0 6px;padding:0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px}
+.tags:focus-within{border-color:var(--acc);outline:3px solid var(--acc-soft);outline-offset:1px}
+form.edit .tags input:focus-visible{outline:none}
+.chip{display:inline-flex;align-items:center;background:var(--chip);color:var(--chip-fg);border-radius:4px;padding:2px 2px 2px 8px;font-size:13px}
+.chip button{background:none;border:0;color:inherit;font-size:16px;line-height:1;padding:2px 6px;margin-left:2px;border-radius:3px;cursor:pointer}
+.chip button:hover{background:var(--acc-soft)}
+form.edit .tags input[type=text]{flex:1;min-width:11em;width:auto;border:0;background:none;padding:4px}
+.tags .plus{background:none;border:1px solid var(--line);border-radius:6px;color:var(--acc);font-weight:600;font-size:12px;line-height:1.4;padding:3px 10px;cursor:pointer}
+form.edit .note{font-weight:400;font-size:12px;color:var(--mut);margin:4px 0 0}
+.notice{background:var(--warn-bg);color:var(--warn);border-radius:6px;padding:8px 10px;margin:0 0 12px}
+.notice a{color:inherit;font-weight:600;margin-left:4px}
+.err{background:var(--warn-bg);color:var(--warn);border-radius:6px;padding:8px 10px;margin:12px 0 0;font-weight:600}
+.actions{display:flex;gap:8px;margin-top:16px}
+.actions button{font-weight:600;font-size:14px;line-height:1.4;border-radius:999px;padding:7px 18px;cursor:pointer}
+.save{background:var(--acc);color:var(--card);border:1px solid var(--acc)}
+.cancel{background:none;color:var(--fg);border:1px solid var(--line)}
+.actions button:disabled,.open:disabled{opacity:.6;cursor:default}
+.actions .del{margin-left:auto;background:none;color:var(--del);border:1px solid var(--del)}
+.actions .del.armed{background:var(--del);color:var(--card)}
+.warn-del{color:var(--del);font-weight:600;margin:12px 0 0}
+.banner{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-weight:600}
+.saved{animation:saved 2.4s ease-out}
+@keyframes saved{0%,40%{box-shadow:0 0 0 3px var(--res)}100%{box-shadow:0 0 0 3px transparent}}
+td form.edit{margin:4px 0}
+@media (max-width:520px){.actions{flex-wrap:wrap}.actions button{flex:1}.actions .del{flex-basis:100%;margin-left:0}main{padding:16px 12px 48px}}
+@media (pointer:coarse){.ed,.add,.actions button,.tags .plus,.open,.chip button{min-height:44px;min-width:44px}.opt span{padding:12px 16px}form.edit input[type=text],form.edit input[type=url]{min-height:44px}}
+</style>
+</head><body>
+<div id="page"><main aria-label="Loading the career record"><div class="sk big"></div><div class="sk mid"></div><div class="sk"></div><div class="sk mid"></div></main></div>
+<script type="application/json" id="forms">/*RECORD_FORMS*/</script>
+<script type="application/json" id="text">/*VIEW_TEXT*/</script>
+<script>
+(() => {
+  'use strict';
+  const FORMS = JSON.parse(document.getElementById('forms').textContent);
+  const TEXT = JSON.parse(document.getElementById('text').textContent);
+  const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, key) => String(values[key]));
+  const DATE = '\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?';
+  const root = document.getElementById('page');
+  let state = null;
+  let open = null;
+  let mode = 'inline';
+  let full = false;
+  let nextId = 1;
+  const pending = new Map();
+  const saves = [];
+
+  // --- the host, over JSON-RPC by postMessage (MCP Apps 2026-01-26) ---
+  function send(message) {
+    window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+  }
+  // A host that never answers must not leave the view waiting. A save has no
+  // limit: the host may be waiting on the person's approval.
+  function request(method, params, limit = 30000) {
+    const id = nextId++;
+    send({ id, method, params });
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      if (limit === null) return;
+      setTimeout(() => {
+        if (!pending.delete(id)) return;
+        reject(new Error(`${method}: no answer from the host`));
+      }, limit);
+    });
+  }
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent) return;
+    const m = event.data;
+    if (m === null || typeof m !== 'object' || m.jsonrpc !== '2.0') return;
+    if (m.method === undefined && pending.has(m.id)) {
+      const waiting = pending.get(m.id);
+      pending.delete(m.id);
+      if (m.error) waiting.reject(new Error(m.error.message));
+      else waiting.resolve(m.result);
+      return;
+    }
+    if (m.method === 'ui/notifications/tool-result') show(m.params);
+    else if (m.method === 'ui/notifications/host-context-changed') {
+      const was = mode;
+      useContext(m.params);
+      if (state !== null && mode !== was) draw();
+    }
+    else if (m.id !== undefined && (m.method === 'ping' || m.method === 'ui/resource-teardown')) send({ id: m.id, result: {} });
+  });
+  // Updates carry only what changed.
+  function useContext(context) {
+    if (!context) return;
+    if (context.theme === 'light' || context.theme === 'dark') document.documentElement.dataset.theme = context.theme;
+    for (const [name, value] of Object.entries((context.styles && context.styles.variables) || {})) {
+      if (value) document.documentElement.style.setProperty(name, value);
+    }
+    if (context.safeAreaInsets) {
+      const { top = 0, right = 0, bottom = 0, left = 0 } = context.safeAreaInsets;
+      root.style.padding = `${top}px ${right}px ${bottom}px ${left}px`;
+    }
+    if (Array.isArray(context.availableDisplayModes)) full = context.availableDisplayModes.includes('fullscreen');
+    if (context.displayMode) mode = context.displayMode;
+  }
+  // The content's own height: the document's is never less than the frame's.
+  new ResizeObserver(() => {
+    const box = document.body.getBoundingClientRect();
+    send({ method: 'ui/notifications/size-changed', params: { width: Math.ceil(box.width), height: Math.ceil(box.height) } });
+  }).observe(document.body);
+
+  // --- the record ---
+  function textOf(result) {
+    const first = (result && result.content || []).find((block) => block.type === 'text');
+    return first ? String(first.text).replace(/^rolerecord: /, '') : 'The career record could not be read.';
+  }
+  function show(result, banner) {
+    const data = result && result.structuredContent;
+    if (!data || typeof data.page !== 'string') {
+      root.innerHTML = '<main><p class="err"></p></main>';
+      root.querySelector('.err').textContent = textOf(result);
+      return;
+    }
+    state = { version: data.version, record: data.record, page: data.page, notice: data.editable === false ? data.notice : null };
+    draw(banner);
+  }
+
+  // Inline, a host that can go full screen gets a summary card and a way in:
+  // the host clips a tall inline view. Full screen, or on a host that cannot,
+  // the whole editable page.
+  function draw(banner) {
+    open = null;
+    if (full && mode === 'inline') {
+      summary();
+      return;
+    }
+    root.innerHTML = state.page;
+    noticeAt(root.querySelector('main'));
+    if (banner) {
+      const line = document.createElement('p');
+      line.className = 'banner';
+      line.textContent = banner;
+      root.querySelector('main').prepend(line);
+    }
+  }
+  function summary() {
+    const record = state.record;
+    const results = [...record.roles, ...record.roles.flatMap((role) => role.projects), ...record.projects].reduce(
+      (sum, one) => sum + one.results.length,
+      0,
+    );
+    const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    root.innerHTML = '<main><div class="summary"><p class="eyebrow">RoleRecord</p><h1></h1><p class="meta"></p></div></main>';
+    root.querySelector('h1').textContent = record.header.headline || 'Your career record';
+    root.querySelector('.meta').textContent = [
+      count(record.roles.length, 'role', 'roles'),
+      count(record.roles.reduce((sum, role) => sum + role.projects.length, record.projects.length), 'project', 'projects'),
+      count(results, 'result', 'results'),
+      count(record.skills.length, 'skill', 'skills'),
+    ].join(' · ');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'open';
+    button.textContent = 'Open to view and edit';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      button.textContent = 'Opening…';
+      let banner;
+      try {
+        const data = (await request('tools/call', { name: 'show_career_record', arguments: {} })).structuredContent;
+        if (!data || typeof data.page !== 'string') throw new Error('unreadable');
+        state = { version: data.version, record: data.record, page: data.page, notice: data.editable === false ? data.notice : null };
+      } catch (error) {
+        banner = 'The latest record could not be read, so this is the record as it was shown in the chat. Close it and open it again in a moment.';
+      }
+      try {
+        const answer = await request('ui/request-display-mode', { mode: 'fullscreen' });
+        mode = answer && answer.mode === 'fullscreen' ? 'fullscreen' : mode;
+        if (mode !== 'fullscreen') full = false;
+      } catch (error) {
+        full = false;
+      }
+      draw(banner);
+    });
+    root.querySelector('.summary').append(button);
+    noticeAt(root.querySelector('main'));
+  }
+  // H4: access ended, so the page has no edit controls; this says why and where to pay.
+  function noticeAt(main) {
+    const notice = state.notice;
+    if (!notice || !main) return;
+    const line = Object.assign(document.createElement('p'), { className: 'notice', textContent: notice.line });
+    if (notice.payUrl) {
+      const link = Object.assign(document.createElement('a'), { href: notice.payUrl, target: '_blank', rel: 'noopener', textContent: notice.payLabel });
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        request('ui/open-link', { url: notice.payUrl }).catch(() => {});
+      });
+      line.append(' ', link);
+    }
+    main.prepend(line);
+  }
+
+  function segments(path) {
+    return [...path.matchAll(/[A-Za-z_$][\w$]*|\[(\d+)\]/g)].map((m) => (m[1] === undefined ? m[0] : Number(m[1])));
+  }
+  function at(path) {
+    return segments(path).reduce((value, key) => (value == null ? undefined : value[key]), state.record);
+  }
+
+  // --- forms ---
+  function control(field, value) {
+    const id = 'f-' + field.name;
+    const wrap = document.createElement('div');
+    if (field.kind === 'choices') {
+      wrap.append(choice(field, value));
+      return wrap;
+    }
+    const label = document.createElement('label');
+    label.htmlFor = id;
+    label.textContent = field.label;
+    let input;
+    if (field.kind === 'choice') {
+      wrap.append(choice(field, value));
+      return wrap;
+    } else if (field.kind === 'list') {
+      wrap.append(label, chips(field, Array.isArray(value) ? value : [], id));
+      return wrap;
+    } else if (field.kind === 'long') {
+      input = document.createElement('textarea');
+      input.rows = 3;
+      input.value = value || '';
+    } else {
+      input = document.createElement('input');
+      input.type = field.kind === 'url' ? 'url' : 'text';
+      input.value = value || '';
+      if (field.kind === 'date') {
+        input.pattern = DATE;
+        input.placeholder = '2021 or 2021-03';
+        input.title = 'A year, a month or a day: 2021, 2021-03 or 2021-03-15';
+        input.inputMode = 'numeric';
+      }
+      if (field.kind === 'url') input.placeholder = 'https://';
+    }
+    input.id = id;
+    input.name = field.name;
+    if (field.required) input.required = true;
+    wrap.append(label, input);
+    return wrap;
+  }
+
+  // Every option in view, as the guidelines prefer to menus: one of them for a
+  // `choice`, which an optional one can leave unstated; any of them for `choices`.
+  function choice(field, value) {
+    const many = field.kind === 'choices';
+    const set = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = field.label;
+    const options = document.createElement('div');
+    options.className = 'opts';
+    const all = field.required || many ? field.options : [...field.options, ['', 'Not stated']];
+    for (const [option, text] of all) {
+      const line = document.createElement('label');
+      line.className = 'opt';
+      const radio = document.createElement('input');
+      radio.type = many ? 'checkbox' : 'radio';
+      radio.name = field.name;
+      radio.value = option;
+      radio.checked = many ? (Array.isArray(value) ? value : []).includes(option) : (value === undefined ? '' : value) === option;
+      if (field.required && !many) radio.required = true;
+      const label = document.createElement('span');
+      label.textContent = text;
+      line.append(radio, label);
+      options.append(line);
+    }
+    set.append(legend, options);
+    return set;
+  }
+
+  function valueOf(form, name) {
+    const picked = form.querySelector(`input[type=radio][name="${name}"]:checked`);
+    if (picked) return picked.value;
+    const input = form.elements[name];
+    return input && 'value' in input ? input.value : '';
+  }
+  function shown(form, field) {
+    if (!field.when) return true;
+    const [other, value] = field.when;
+    return valueOf(form, other) === value;
+  }
+  // A field with `when` follows the field it names, keeping what was typed.
+  function follow(form, spec) {
+    const sync = () => {
+      for (const field of spec.fields) {
+        if (field.when) form.querySelector(`[data-field="${field.name}"]`).hidden = !shown(form, field);
+      }
+    };
+    form.addEventListener('change', sync);
+    sync();
+  }
+
+  // A list field: each item a chip with its remove button, and a field that
+  // adds one on Enter, a comma or the Add button.
+  function chips(field, values, id) {
+    const box = document.createElement('div');
+    box.className = 'tags';
+    box.dataset.list = field.name;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = id;
+    input.placeholder = `Add ${field.item || 'one'}`;
+    input.enterKeyHint = 'done';
+    const plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'plus';
+    plus.textContent = 'Add';
+    const chip = (text) => {
+      const item = document.createElement('span');
+      item.className = 'chip';
+      item.dataset.value = text;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', `Remove ${text}`);
+      remove.addEventListener('click', () => {
+        item.remove();
+        input.focus();
+      });
+      item.append(text, remove);
+      input.before(item);
+    };
+    const take = (text) => {
+      for (const one of added(text, chipValues(box))) chip(one);
+    };
+    box.append(input, plus);
+    values.forEach(chip);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ',') {
+        event.preventDefault();
+        take(input.value);
+        input.value = '';
+      } else if (event.key === 'Backspace' && input.value === '') {
+        const all = box.querySelectorAll('.chip');
+        if (all.length > 0) all[all.length - 1].remove();
+      }
+    });
+    input.addEventListener('input', () => {
+      if (!input.value.includes(',')) return;
+      const parts = input.value.split(',');
+      input.value = parts.pop();
+      take(parts.join(','));
+    });
+    plus.addEventListener('click', () => {
+      take(input.value);
+      input.value = '';
+      input.focus();
+    });
+    box.addEventListener('click', (event) => {
+      if (event.target === box) input.focus();
+    });
+    return box;
+  }
+  function chipValues(box) {
+    return [...box.querySelectorAll('.chip')].map((chip) => chip.dataset.value);
+  }
+  /** The new items in comma-separated `text`, none already in `have`. */
+  function added(text, have) {
+    const seen = new Set(have.map((value) => value.toLowerCase()));
+    const out = [];
+    for (const part of text.split(',')) {
+      const one = part.trim().replace(/\s+/g, ' ');
+      if (one === '' || seen.has(one.toLowerCase())) continue;
+      seen.add(one.toLowerCase());
+      out.push(one);
+    }
+    return out;
+  }
+  // What is typed but not yet added counts too: Save should not drop it.
+  function listValue(form, name) {
+    const box = form.querySelector(`[data-list="${name}"]`);
+    const have = chipValues(box);
+    return [...have, ...added(box.querySelector('input').value, have)];
+  }
+
+  function current(kind, path) {
+    const stored = at(path);
+    if (kind === 'skills') return { skills: stored || [] };
+    if (kind === 'result' && typeof stored === 'string') return { result: stored, whose: 'theirs', gaps: [] };
+    return stored || {};
+  }
+  function blank(kind) {
+    const lists = [...FORMS[kind].children, ...(FORMS[kind].hidden || [])];
+    const value = Object.fromEntries(lists.map((name) => [name, []]));
+    if (kind === 'result') return { ...value, whose: 'theirs', gaps: [] };
+    if (kind === 'goal') return { ...value, status: 'active' };
+    return value;
+  }
+
+  // A role's card shows its own skills and its projects'; its form holds them
+  // all. One removed there leaves the role and each of its projects; a new one
+  // goes on the role.
+  function cardSkills(role) {
+    return [...new Set([...(role.skills || []), ...(role.projects || []).flatMap((one) => one.skills)])];
+  }
+  function splitSkills(base, value) {
+    const own = new Set(base.skills || []);
+    const shown = new Set(cardSkills(base));
+    const kept = new Set(value.skills);
+    return {
+      ...value,
+      skills: value.skills.filter((one) => own.has(one) || !shown.has(one)),
+      projects: (base.projects || []).map((one) => ({ ...one, skills: one.skills.filter((skill) => kept.has(skill)) })),
+    };
+  }
+
+  function collect(form, spec, base) {
+    const value = { ...base };
+    for (const field of spec.fields) {
+      if (!shown(form, field)) {
+        delete value[field.name];
+        continue;
+      }
+      if (field.kind === 'choices') {
+        value[field.name] = [...form.querySelectorAll(`input[name="${field.name}"]:checked`)].map((box) => box.value);
+        continue;
+      }
+      if (field.kind === 'list') {
+        value[field.name] = listValue(form, field.name);
+        continue;
+      }
+      const raw = valueOf(form, field.name);
+      const text = field.kind === 'long' ? raw.trim() : raw.trim().replace(/\s+/g, ' ');
+      if (text !== '') value[field.name] = text;
+      else if (field.always) value[field.name] = '';
+      else delete value[field.name];
+    }
+    return value;
+  }
+  // `no_own_part` is a team's result with no part of theirs named: once they
+  // name one, or make it theirs, it no longer holds.
+  function settled(value) {
+    if (value.contribution === undefined && value.whose === 'team') return value;
+    return { ...value, gaps: value.gaps.filter((gap) => gap !== 'no_own_part') };
+  }
+  function openNote(before, after) {
+    const gapsOf = (value) => (value && typeof value === 'object' ? value.gaps : []);
+    const was = gapsOf(before);
+    const now = gapsOf(after);
+    const cleared = was.filter((gap) => !now.includes(gap));
+    const list = (gaps) => gaps.map((gap) => TEXT.gaps[gap]).join(', ');
+    return [
+      now.length === 0 ? '' : ` ${fill(TEXT.open, { gaps: list(now) })}`,
+      cleared.length === 0 ? '' : ` ${fill(TEXT.cleared, { gaps: list(cleared) })}`,
+    ].join('');
+  }
+
+  function stored(kind, value) {
+    if (kind === 'skills') return value.skills;
+    if (kind === 'result' && value.whose === 'theirs' && value.contribution === undefined && value.gaps.length === 0) {
+      return value.result;
+    }
+    return value;
+  }
+  function named(kind, value) {
+    const spec = FORMS[kind];
+    const first = typeof value === 'string' ? value : value[spec.fields[0].name];
+    const text = Array.isArray(first) ? '' : String(first || '');
+    return text === '' ? spec.noun : `${spec.noun} "${text.length > 60 ? text.slice(0, 57) + '…' : text}"`;
+  }
+
+  function removable(kind) {
+    return kind !== 'header' && kind !== 'skills';
+  }
+  function deleteWarning(job, noun) {
+    const stored = at(job.path);
+    const inside = FORMS[job.kind].children.filter((name) => Array.isArray(stored[name]) && stored[name].length > 0);
+    const also = inside.length === 0 ? '' : ` and its ${inside.join(' and ')}`;
+    return `This deletes the ${noun}${also}. To undo it, ask your assistant to restore the previous version.`;
+  }
+
+  function close() {
+    if (open === null) return;
+    open.holder.remove();
+    if (open.anchor) open.anchor.hidden = false;
+    open = null;
+  }
+
+  function place(anchor, form, replace) {
+    let holder = form;
+    if (anchor.tagName === 'TR') {
+      holder = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 2;
+      cell.append(form);
+      holder.append(cell);
+    } else if (anchor.tagName === 'LI') {
+      holder = document.createElement('li');
+      holder.style.listStyle = 'none';
+      holder.append(form);
+    }
+    if (replace) {
+      anchor.after(holder);
+      anchor.hidden = true;
+    } else {
+      anchor.before(holder);
+    }
+    return holder;
+  }
+
+  function openForm(job) {
+    close();
+    const spec = FORMS[job.kind];
+    const base = job.mode === 'edit' ? current(job.kind, job.path) : blank(job.kind);
+    const form = document.createElement('form');
+    form.className = 'edit';
+    const title = document.createElement('h3');
+    const noun = spec.noun;
+    title.textContent = (job.mode === 'edit' ? 'Edit ' : 'Add ') + noun;
+    form.append(title);
+    const values = job.kind === 'role' ? { ...base, skills: cardSkills(base) } : base;
+    for (const field of spec.fields) {
+      const wrap = control(field, values[field.name]);
+      wrap.dataset.field = field.name;
+      form.append(wrap);
+    }
+    if (job.kind === 'role' && (base.projects || []).some((one) => one.skills.length > 0)) {
+      const note = document.createElement('p');
+      note.className = 'note';
+      note.textContent = 'These include the skills of this role’s projects: one removed here goes from its projects too.';
+      form.querySelector('[data-list="skills"]').after(note);
+    }
+    const error = document.createElement('p');
+    error.className = 'err';
+    error.hidden = true;
+    error.setAttribute('role', 'alert');
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'save';
+    save.textContent = 'Save';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'cancel';
+    cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', close);
+    actions.append(save, cancel);
+    const warning = document.createElement('p');
+    warning.className = 'warn-del';
+    warning.hidden = true;
+    const ui = { error, save, cancel, remove: null };
+    if (job.mode === 'edit' && removable(job.kind)) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'del';
+      remove.textContent = 'Delete';
+      remove.addEventListener('click', () => {
+        if (!remove.classList.contains('armed')) {
+          remove.classList.add('armed');
+          remove.textContent = `Yes, delete this ${noun}`;
+          warning.textContent = deleteWarning(job, noun);
+          warning.hidden = false;
+          return;
+        }
+        submit(job, form, base, ui, true);
+      });
+      actions.append(remove);
+      ui.remove = remove;
+    }
+    form.append(warning, error, actions);
+    follow(form, spec);
+    // Saved from the button, not the form's submit: a host's sandbox need not
+    // allow forms, and without it no submit event fires.
+    const go = () => {
+      if (form.reportValidity()) submit(job, form, base, ui);
+    };
+    save.addEventListener('click', go);
+    form.addEventListener('submit', (event) => event.preventDefault());
+    form.addEventListener('keydown', (event) => {
+      const field = event.target;
+      if (event.key !== 'Enter' || field.tagName !== 'INPUT' || field.closest('.tags')) return;
+      event.preventDefault();
+      go();
+    });
+    const holder = place(job.anchor, form, job.mode === 'edit');
+    open = { holder, anchor: job.mode === 'edit' ? job.anchor : null };
+    for (const area of form.querySelectorAll('textarea')) {
+      const fit = () => {
+        area.style.height = 'auto';
+        area.style.height = `${area.scrollHeight + 2}px`;
+      };
+      area.addEventListener('input', fit);
+      requestAnimationFrame(fit);
+    }
+    const first = form.querySelector('input[type=text],input[type=url],textarea');
+    if (first) first.focus();
+    form.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function submit(job, form, base, ui, remove = false) {
+    const spec = FORMS[job.kind];
+    const collected = remove ? null : collect(form, spec, base);
+    const shaped =
+      collected === null ? null : job.kind === 'role' ? splitSkills(base, collected) : job.kind === 'result' ? settled(collected) : collected;
+    const value = remove ? null : stored(job.kind, shaped);
+    const path = job.mode === 'edit' ? job.path : `${job.list}[${(at(job.list) || []).length}]`;
+    if (!remove && job.mode === 'edit' && JSON.stringify(value) === JSON.stringify(at(job.path))) {
+      close();
+      return;
+    }
+    const verb = TEXT.verbs[remove ? 'delete' : job.mode];
+    const what = named(job.kind, remove ? stored(job.kind, base) : value);
+    const buttons = [ui.save, ui.cancel, ui.remove].filter((button) => button !== null);
+    const busy = remove ? ui.remove : ui.save;
+    const label = busy.textContent;
+    ui.error.hidden = true;
+    for (const button of buttons) button.disabled = true;
+    busy.textContent = remove ? 'Deleting…' : 'Saving…';
+    const fail = (text) => {
+      ui.error.textContent = text;
+      ui.error.hidden = false;
+      for (const button of buttons) button.disabled = false;
+      busy.textContent = label;
+    };
+    let result;
+    try {
+      result = await request('tools/call', {
+        name: 'save_career_record',
+        arguments: {
+          baseVersion: state.version,
+          changes: [{ path, value }],
+          note: fill(TEXT.note, { verb, what }),
+        },
+      }, null);
+    } catch (error) {
+      fail('The change could not be saved. Try again in a moment.');
+      return;
+    }
+    if (result.isError) {
+      // A record that moved past this page refuses any save; its version, not
+      // the refusal's wording, says so.
+      let latest = null;
+      try {
+        latest = await request('tools/call', { name: 'show_career_record', arguments: {} });
+      } catch (error) {}
+      const now = latest && latest.structuredContent ? latest.structuredContent.version : state.version;
+      if (now !== state.version) {
+        show(latest, 'The record changed since this page was shown, so that change was not saved. This is the latest record; make the change again.');
+        return;
+      }
+      fail(`That was not saved: ${textOf(result)}. Check it and try again.`);
+      return;
+    }
+    let saved = {};
+    try {
+      saved = JSON.parse(textOf(result));
+    } catch (error) {}
+    await reload();
+    const version = saved.version === undefined ? state.version : saved.version;
+    const open = job.kind === 'result' && !remove ? openNote(job.mode === 'edit' ? base : null, shaped) : '';
+    saves.push(fill(TEXT.save, { verb, what, path, version }) + open);
+    // Each update replaces the last, so it carries every save this view made.
+    request('ui/update-model-context', {
+      content: [{ type: 'text', text: fill(TEXT.context, { saves: saves.join(' ') }) }],
+    }).catch(() => {});
+    const done = remove ? null : root.querySelector(`[data-entry="${CSS.escape(path)}"]`);
+    if (done) {
+      done.classList.add('saved');
+      done.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  async function reload(banner) {
+    try {
+      show(await request('tools/call', { name: 'show_career_record', arguments: {} }), banner);
+    } catch (error) {
+      show(null);
+    }
+  }
+
+  root.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button || state === null) return;
+    if (button.classList.contains('ed')) {
+      const anchor = button.closest('[data-entry]');
+      openForm({ mode: 'edit', kind: anchor.dataset.kind, path: anchor.dataset.entry, anchor });
+    } else if (button.classList.contains('add')) {
+      openForm({ mode: 'add', kind: button.dataset.kind, list: button.dataset.add, anchor: button });
+    }
+  });
+
+  request('ui/initialize', {
+    protocolVersion: '2026-01-26',
+    appInfo: { name: 'rolerecord-career-record', version: '1.0.0' },
+    appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
+  }).then((answer) => {
+    useContext(answer && answer.hostContext);
+    send({ method: 'ui/notifications/initialized', params: {} });
+  });
+})();
+</script>
+</body></html>

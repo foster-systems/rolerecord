@@ -1,0 +1,38 @@
+/* The tokens and base of every page a person sees, inlined by the site's build and by the connector's pages. What each is for: docs/design/rules.md. */
+:root{
+  color-scheme:light;
+  --desk:#eef1f3; --sheet:#ffffff; --ink:#131a21; --ink-2:#55606b; --line:#d3d9df;
+  --green:#0b7a67; --green-ink:#085f50; --green-wash:#c9ece2;
+  --red:#cf3329; --red-wash:#fbe1dd;
+  --sign:#0b6e5c; --sign-ink:#ffffff; --road:#a3aeb8; --road-line:#eef1f3;
+  --shadow:0 1px 2px rgba(19,26,33,.06),0 18px 40px -22px rgba(19,26,33,.35);
+  --font:"Bricolage Grotesque",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --text-fine:.84rem; --text-small:.9rem; --text-ui:.95rem; --text-body:17px; --text-button:1.05rem; --text-brand:2.25rem;
+  --text-lede:clamp(1.1rem,1.8vw,1.3rem); --text-title:clamp(1.9rem,5vw,2.5rem); --text-section:clamp(2rem,4.4vw,3.2rem);
+  --gutter:clamp(1rem,6vw - .5rem,4rem); --col-gap:2.5rem; --gap:1rem; --gap-label:.45rem; --gap-button:1.5rem;
+  --card-pad:2.4rem 2.2rem 2.2rem;
+  --page:1120px; --card:52rem; --field:30rem;
+  --radius-pill:999px; --radius-card:6px; --radius-field:10px;
+}
+@media(prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --desk:#0f141a; --sheet:#182029; --ink:#e8edf1; --ink-2:#9aa6b2; --line:#2b3540;
+  --green:#3fc2a8; --green-ink:#7fe0cc; --green-wash:#174a40;
+  --red:#ff7b6f; --red-wash:#4a201c;
+  --sign:#16705f; --sign-ink:#ffffff; --road:#3a4654; --road-line:#aeb8c2;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 18px 40px -22px rgba(0,0,0,.9);
+}}
+@media(min-width:1440px){:root{--page:1280px}}
+@media(max-width:520px){:root{--text-title:1.5rem;--text-brand:1.5rem;--card-pad:1.7rem 1.25rem 1.5rem}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font-family:var(--font);font-size:var(--text-body);line-height:1.5;font-variation-settings:"opsz" 60;-webkit-font-smoothing:antialiased}
+/* Text is set at optical size 60: smaller sizes space some letters loosely, the default draws a descending f. Display type sizes itself. */
+h1,h2{font-variation-settings:normal}
+::selection{background:var(--green-wash);color:var(--ink)}
+a{color:var(--green-ink);text-underline-offset:.15em}
+a:hover{color:var(--green)}
+:focus-visible{outline:3px solid var(--green);outline-offset:3px;border-radius:4px}
+.btn,button{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:.85rem 1.5rem;border:0;border-radius:var(--radius-pill);background:var(--ink);color:var(--desk);font:inherit;font-weight:600;font-size:var(--text-button);line-height:1.2;text-decoration:none;cursor:pointer;transition:transform .12s,background .12s}
+@media(hover:hover){.btn:hover,button:hover{color:var(--desk);background:var(--green-ink);transform:translateY(-1px);box-shadow:var(--shadow)}}
+@media(prefers-reduced-motion:reduce){.btn,button{transition:none}.btn:hover,button:hover{transform:none}}

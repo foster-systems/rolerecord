@@ -1,0 +1,30 @@
+{
+  // Not a `tsc --build` reference and not composite: nothing imports this
+  // package, `wrangler` bundles it, and a composite project cannot be `noEmit`.
+  // The root `typecheck` script runs this config as a checking-only pass, the
+  // same arrangement the two `tsconfig.test.json` files already use.
+  //
+  // `types: []` replaces the base config's `["node"]`. There is no Node here:
+  // the ambient types are the runtime's own, generated into
+  // `worker-configuration.d.ts` by `wrangler types` and included below, and
+  // pulling `@types/node` in beside them would type-check this package against
+  // globals the Workers runtime does not have.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": [],
+    "resolveJsonModule": true,
+    // Resolve `core` to its source, exactly as vitest's alias does, so this
+    // package is checked against the code and not against a stale `dist`.
+    "paths": {
+      "@graphlog/core": ["../core/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "worker-configuration.d.ts"]
+}
