@@ -23,7 +23,7 @@
 import { adminFetch, adminSecret, adminSend, NO_SECRET } from './admin-client.mjs';
 
 const USAGE =
-  'usage: GRAPHLOG_ADMIN_SECRET=… scripts/admin.mjs enrol <label> | list | ' +
+  'usage: ADMIN_SECRET=… scripts/admin.mjs enrol <label> | list | ' +
   'delete <tenantId> | signout <tenantId> | voucher <tenantId> | voucher-revoke <tenantId> | reset-codes <address> | ' +
   'audit [tenantId] [limit] | growth | dump <tenantId> [afterMs] | dumps <tenantId> | ' +
   'registry-copy | registry-copies | registry-restore <key> [tenantId] | bookmark <tenantId> [isoTime] | restore <tenantId> <bookmark>';

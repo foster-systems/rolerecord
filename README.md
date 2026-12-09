@@ -3,9 +3,12 @@
 Your career record, kept by your AI assistant. Build it once from your old
 CVs and LinkedIn profile, keep it current with a two-minute weekly check-in,
 and get a CV and cover letter tailored to every job you apply for, written
-from the whole truth of your career. 14 days free with no card, then USD 20
-a year, VAT included; or host the open-source code yourself for free. More at
-[rolerecord.com](https://rolerecord.com).
+from the whole truth of your career. More at [rolerecord.com](https://rolerecord.com).
+
+RoleRecord is open source: host it yourself, with no RoleRecord fee, with the
+[hosting guide](docs/self-hosting.md). Hosting by RoleRecord is optional: 14 days
+free with no card, then USD 20 a year, VAT included. The steps below connect
+the hosted service.
 
 RoleRecord comes in two parts:
 

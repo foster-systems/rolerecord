@@ -1,14 +1,14 @@
 // The `/admin/*` client shared by `admin.mjs` and `migrate.mjs`.
 //
-// The secret comes from `GRAPHLOG_ADMIN_SECRET`, then `ADMIN_SECRET` (its name
-// on the Worker), never from an argument: arguments land in the process table
-// and shell history.
+// The secret comes from `GRAPHLOG_ADMIN_SECRET` (the operator's seat), then
+// `ADMIN_SECRET` (its name on the Worker), never from an argument: arguments
+// land in the process table and shell history.
 //
-//   read -rs GRAPHLOG_ADMIN_SECRET && export GRAPHLOG_ADMIN_SECRET
+//   read -rs ADMIN_SECRET && export ADMIN_SECRET
 //
-// `GRAPHLOG_ORIGIN` overrides the origin.
+// `ROLERECORD_ORIGIN`, else the seat's `GRAPHLOG_ORIGIN`, overrides the origin.
 
-export const ORIGIN = process.env.GRAPHLOG_ORIGIN ?? 'https://app.rolerecord.com';
+export const ORIGIN = process.env.ROLERECORD_ORIGIN ?? process.env.GRAPHLOG_ORIGIN ?? 'https://app.rolerecord.com';
 
 export function adminSecret() {
   const first = process.env.GRAPHLOG_ADMIN_SECRET;
@@ -19,7 +19,7 @@ export function adminSecret() {
 }
 
 export const NO_SECRET =
-  'rolerecord: neither GRAPHLOG_ADMIN_SECRET nor ADMIN_SECRET is set in the environment.';
+  'rolerecord: neither ADMIN_SECRET nor GRAPHLOG_ADMIN_SECRET is set in the environment.';
 
 // Throws on anything but a 2xx JSON body: a step that half-worked must stop
 // the procedure.
@@ -31,8 +31,8 @@ export async function adminFetch(path, init = {}) {
   const text = await response.text();
   if (response.status === 401) {
     throw new Error(
-      'rolerecord: the admin secret was not accepted. Check GRAPHLOG_ADMIN_SECRET (or ' +
-        'ADMIN_SECRET), and that ADMIN_SECRET is set on the Worker (`wrangler secret list`).',
+      'rolerecord: the admin secret was not accepted. Check ADMIN_SECRET (or ' +
+        'GRAPHLOG_ADMIN_SECRET), and that ADMIN_SECRET is set on the Worker (`wrangler secret list`).',
     );
   }
   let body = null;

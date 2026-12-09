@@ -1,5 +1,9 @@
 # Host RoleRecord yourself
 
+RoleRecord is open source and charges no fee to host it yourself; you pay
+Cloudflare for your own account (Workers Paid). Hosting by RoleRecord at
+rolerecord.com is an optional extra.
+
 RoleRecord's server is one Cloudflare Worker: an MCP connector behind OAuth,
 with one Durable Object per person holding that person's own SQLite database,
 in the EU jurisdiction. These steps take a fresh Cloudflare account to an
@@ -95,8 +99,8 @@ must answer `"ok":true` and `"jurisdiction":"eu"`.
 From the repository's root, with the admin secret pasted at the prompt:
 
 ```bash
-read -rs GRAPHLOG_ADMIN_SECRET && export GRAPHLOG_ADMIN_SECRET
-GRAPHLOG_ORIGIN=https://<host> node scripts/admin.mjs enrol "Your name"
+read -rs ADMIN_SECRET && export ADMIN_SECRET
+ROLERECORD_ORIGIN=https://<host> node scripts/admin.mjs enrol "Your name"
 ```
 
 It prints the account's id and its access code, `glg_…`, once; the server
@@ -126,7 +130,7 @@ npx wrangler dev --local --local-upstream localhost:8787
 ```
 
 `http://localhost:8787/healthz` answers, and step 6 works with
-`GRAPHLOG_ORIGIN=http://localhost:8787` and the secret from `.env`. An assistant
+`ROLERECORD_ORIGIN=http://localhost:8787` and the secret from `.env`. An assistant
 in the cloud cannot reach it, so connect one after deploying.
 
 ## Update
