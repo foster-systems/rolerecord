@@ -137,7 +137,7 @@
     "unreadable": "RoleRecord could not be read."
   },
   "access": {
-    "trial": "Free trial until {date}.",
+    "trial": "Free hosting until {date}.",
     "renews": "Hosting is paid and renews on {date}.",
     "ends": "Hosting is paid until {date} and does not renew.",
     "ended": "Access ended on {ended}. The career record is read-only until it is deleted on {deleteAt}.",

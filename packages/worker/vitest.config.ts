@@ -44,11 +44,12 @@ const TEST_BINDINGS = {
   RESEND_WEBHOOK_SECRET: 'whsec_Z3JhcGhsb2ctdGVzdC13ZWJob29rLXNlY3JldC00MTc=',
 };
 
-// The one test that talks to Cloudflare rather than to `workerd`:
+// The tests that talk to Cloudflare rather than to `workerd`:
 // `observability.test.ts` reads the deployed Worker's settings back from the
 // platform API and compares them with `wrangler.jsonc`, because #27's closing
 // note on question 8 was that the promise about what is recorded per request
-// should be enforced by a test and not by a comment in a config file.
+// should be enforced by a test and not by a comment in a config file;
+// `turnstile-widget.test.ts` checks the widget lists every host served.
 //
 // The credential comes from the environment of whoever is running the suite -
 // this file executes in Node, the test does not - and is bound only when it is

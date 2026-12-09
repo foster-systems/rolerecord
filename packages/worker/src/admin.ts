@@ -10,6 +10,7 @@ import { handleRestore } from './restore.js';
 import { secretsMatch, sha256Hex, newSecret } from './secrets.js';
 import { budgetAddress, isAddress, normaliseAddress } from './signin.js';
 import { createRegistryObject, createTenantObjects, isTenantId } from './tenants.js';
+import { revokeVoucher } from './hosting.js';
 import { trialFor } from './stripe.js';
 import type { OAuthEnv } from './consent.js';
 
@@ -122,13 +123,21 @@ async function remove(env: OAuthEnv, tenantId: string): Promise<Response> {
   return json(await purgeTenant(env, tenantId));
 }
 
-// H6: free hosting; revoking it ends access as in H4 unless the account pays.
-async function voucher(env: Env, tenantId: string, give: boolean): Promise<Response> {
+async function giveVoucher(env: Env, tenantId: string): Promise<Response> {
   if (!isTenantId(tenantId)) return json({ error: `rejected tenant id ${JSON.stringify(tenantId)}` }, 400);
-  if (!(await createRegistryObject(env).setVoucher(tenantId, give, Date.now()))) {
-    return json({ error: `no account ${tenantId}` }, 404);
+  if (!(await createRegistryObject(env).giveVoucher(tenantId))) return json({ error: `no account ${tenantId}` }, 404);
+  return json({ tenantId, voucher: true });
+}
+
+async function voucherRevoke(env: Env, tenantId: string): Promise<Response> {
+  if (!isTenantId(tenantId)) return json({ error: `rejected tenant id ${JSON.stringify(tenantId)}` }, 400);
+  const revoked = await revokeVoucher(env, tenantId, Date.now());
+  if (revoked === null) return json({ error: `no account ${tenantId}` }, 404);
+  if (revoked === false) return json({ error: `${tenantId} has no voucher, or it is already revoked` }, 409);
+  if (revoked.notice === 'failed') {
+    return json({ error: 'the notice mail could not be sent, so the voucher stays; revoke again later' }, 502);
   }
-  return json({ tenantId, voucher: give });
+  return json({ tenantId, ...revoked });
 }
 
 async function signOut(env: OAuthEnv, tenantId: string): Promise<Response> {
@@ -215,8 +224,11 @@ export async function handleAdmin(request: Request, env: OAuthEnv): Promise<Resp
   if (route === 'delete' && request.method === 'POST') {
     return remove(env, stringField(await body(request), 'tenantId'));
   }
-  if ((route === 'voucher' || route === 'voucher-revoke') && request.method === 'POST') {
-    return voucher(env, stringField(await body(request), 'tenantId'), route === 'voucher');
+  if (route === 'voucher' && request.method === 'POST') {
+    return giveVoucher(env, stringField(await body(request), 'tenantId'));
+  }
+  if (route === 'voucher-revoke' && request.method === 'POST') {
+    return voucherRevoke(env, stringField(await body(request), 'tenantId'));
   }
   if (route === 'signout' && request.method === 'POST') {
     return signOut(env, stringField(await body(request), 'tenantId'));

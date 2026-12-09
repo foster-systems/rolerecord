@@ -306,7 +306,7 @@ describe('the registry\'s daily copy [story:P2, O3]', () => {
     await signInByEmail(staying);
     const leavingId = (await tenantForAddress(leaving)) ?? '';
     const current = await readCopy((await registryStub().copy()).key ?? '');
-    expect(Object.keys(current.tenants[0] ?? {}).sort()).toEqual(['access_until', 'code_digest', 'confirmed_sub', 'email', 'email_hash', 'enrolled_at', 'id', 'label', 'notice_stage', 'read_only_since', 'renews', 'sub_id', 'voucher']);
+    expect(Object.keys(current.tenants[0] ?? {}).sort()).toEqual(['access_until', 'code_digest', 'confirmed_sub', 'email', 'email_hash', 'enrolled_at', 'id', 'label', 'notice_stage', 'read_only_since', 'renews', 'sub_id', 'voucher', 'voucher_until']);
     const key = `${REGISTRY_PREFIX}${dumpDay(new Date(Date.now() - 86_400_000))}.json`;
     const billing = { free: 1, free_until: '2026-11-01', trial: 1, trial_warned: 0, subscription: 'sub_x', sub_status: 'active', paid_until: null, price_amount: 2900, price_currency: 'usd', price_interval: 'year', ends_at: null, confirmed: 1, lapsed_at: null, notices: 0, no_statistics: 1 };
     await env.DUMPS.put(key, JSON.stringify({ exportedAt: current.exportedAt, tenants: current.tenants.map((row) => ({ ...row, ...billing })) }));
@@ -315,7 +315,7 @@ describe('the registry\'s daily copy [story:P2, O3]', () => {
     const restored = await admin('/admin/registry-restore', postJson({ key }));
     expect(await restored.json()).toEqual({ key, restored: { tenants: 2 } });
     expect(await tenantForAddress(leaving)).toBe(leavingId);
-    expect(await inRegistry((sql) => sql.exec('select * from tenant limit 0').columnNames.length)).toBe(13);
+    expect(await inRegistry((sql) => sql.exec('select * from tenant limit 0').columnNames.length)).toBe(14);
 
     expect((await admin('/admin/delete', postJson({ tenantId: leavingId }))).status).toBe(200);
     expect((await readCopy(key)).tenants).toEqual([expect.objectContaining({ email: staying })]);

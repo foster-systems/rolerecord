@@ -201,7 +201,8 @@ describe('signing up and signing in [story:A2]', () => {
     expect(response.status).toBe(400);
     const html = await response.text();
     expect(html).toContain('The check did not pass. Try again.');
-    expect(html).not.toContain(address);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(html.replace(`value="${address}"`, '')).not.toContain(address);
     expect(sender.sent).toHaveLength(0);
     expect((await registryStub().status()).enrolled).toBe(0);
     expect(authKinds(await registryEvents())).toContain('turnstile_refused');
@@ -209,6 +210,52 @@ describe('signing up and signing in [story:A2]', () => {
     // The token reached the verifier, so the refusal is the verifier's and not an unread field.
     expect(verifier.seen).toHaveLength(1);
     expect(verifier.seen[0]?.token).not.toBe('');
+  });
+
+  it('[story:A2.1] C1850 - a form without Turnstile\'s field, its script blocked, says so and sends nothing', async () => {
+    const address = anAddress('blocked');
+    const { pending } = await upToSignIn();
+
+    const response = await postForm('/consent/email', { pending, email: address });
+
+    expect(response.status).toBe(400);
+    const html = (await response.text()).replace(/\s+/g, ' ');
+    expect(html).toContain(
+      'The security check from Cloudflare did not load. Reload the page; if it still fails, turn off blocking for this page or try another browser.',
+    );
+    expect(html).not.toContain('The check did not pass');
+    expect(verifier.seen).toHaveLength(0);
+    expect(sender.sent).toHaveLength(0);
+    expect(authKinds(await registryEvents())).toContain('turnstile_missing');
+
+    // An empty field is the script's, unfinished: the verifier's to refuse.
+    verifier.answer = false;
+    callAs();
+    const empty = await postForm('/consent/email', { pending, email: address, [TURNSTILE_FIELD]: '' });
+    expect(await empty.text()).toContain('The check did not pass. Try again.');
+  });
+
+  it('[story:A2.1] C1851 - every step one shows a refused request\'s address again, only in its field, on a page the browser does not keep', async () => {
+    const address = anAddress('kept-typed');
+    useEnv({ STRIPE_API_KEY: 'sk_test_rolerecord_stub', STRIPE_WEBHOOK_SECRET: 'whsec_test_rolerecord_stub' });
+    const steps = [
+      ['sign-in', async () => (await upToSignIn()).pending, '/consent/email'],
+      ['delete', async () => (await deletePage()).pending ?? '', '/account/delete/email'],
+      ['pay', async () => pendingIn(await (await call('/account/pay')).text()) ?? '', '/account/pay/email'],
+      ['withdraw', async () => pendingIn(await (await call('/account/withdraw')).text()) ?? '', '/account/withdraw/email'],
+    ] as const;
+    for (const [flow, start, route] of steps) {
+      callAs();
+      const pending = await start();
+      const refused = await postForm(route, { pending, email: ` ${address} ` });
+      expect(refused.status, flow).toBe(400);
+      expect(refused.headers.get('cache-control'), flow).toBe('no-store');
+      const html = await refused.text();
+      expect(html, flow).toContain('The security check from Cloudflare did not load.');
+      expect(html, flow).toContain(`name="email" type="email" autocomplete="email" spellcheck="false" required value="${address}"`);
+      expect(html.replace(`value="${address}"`, ''), flow).not.toContain(address);
+    }
+    expect(sender.sent).toEqual([]);
   });
 
   it('C1523 - Turnstile is told the caller\'s full IPv6 address, not its /64', async () => {
@@ -233,7 +280,7 @@ describe('signing up and signing in [story:A2]', () => {
     expect(refused.status).toBe(429);
     const html = await refused.text();
     expect(html).toContain('No code was sent. Try again after 00:00 UTC');
-    expect(html).not.toContain(address);
+    expect(refused.headers.get('cache-control')).toBe('no-store');
     expect(sender.sent).toHaveLength(CODES_PER_DAY);
   });
 
@@ -252,10 +299,10 @@ describe('signing up and signing in [story:A2]', () => {
       callAs();
       const refused = await postForm(route, { pending, email: address, [TURNSTILE_FIELD]: TURNSTILE_TOKEN });
       expect(refused.status, flow).toBe(429);
+      expect(refused.headers.get('cache-control'), flow).toBe('no-store');
       const html = (await refused.text()).replace(/\s+/g, ' ');
       expect(html, flow).toContain('No code was sent. Try again after 00:00 UTC');
       expect(html, flow).toContain(ending.replace('support@rolerecord.com', '<a href="mailto:support@rolerecord.com">support@rolerecord.com</a>'));
-      expect(html, flow).not.toContain(address);
     }
     expect(sender.sent).toEqual([]);
   });
@@ -655,7 +702,7 @@ describe('the two clients, against what the vendors document', () => {
   it('C1382 - #410 the sign-in page asks for acceptance next to its button, and says the address is kept to know the account', () => {
     const html = renderSignInPage({ pending: 'glp_x', siteKey: 'site', available: true }).replace(/\s+/g, ' ');
     expect(html).toContain(
-      '<button type="submit">Send me a code</button> <p class="note">By continuing you agree to the <a href="https://rolerecord.com/terms" target="_blank" rel="noopener">Terms</a> and have read the <a href="https://rolerecord.com/privacy" target="_blank" rel="noopener">Privacy policy</a>, both last changed 6 December 2026.</p> </form>',
+      '<button type="submit">Send me a code</button> <p class="note">By continuing you agree to the <a href="https://rolerecord.com/terms" target="_blank" rel="noopener">Terms</a> and have read the <a href="https://rolerecord.com/privacy" target="_blank" rel="noopener">Privacy policy</a>, both last changed 9 December 2026.</p> </form>',
     );
     expect(html).toContain('We keep your email address to know which account is yours');
     expect(html).not.toContain('keyed hash');
@@ -663,7 +710,7 @@ describe('the two clients, against what the vendors document', () => {
     expect(html).toMatch(/its own provider, under that provider's terms and your settings there, training included/);
     const access = renderConsentPage({ pending: 'glp_x' }).replace(/\s+/g, ' ');
     expect(access).toContain(
-      '<button type="submit">Connect</button> <p class="note">By continuing you agree to the <a href="https://rolerecord.com/terms" target="_blank" rel="noopener">Terms</a> and have read the <a href="https://rolerecord.com/privacy" target="_blank" rel="noopener">Privacy policy</a>, both last changed 6 December 2026.</p> </form>',
+      '<button type="submit">Connect</button> <p class="note">By continuing you agree to the <a href="https://rolerecord.com/terms" target="_blank" rel="noopener">Terms</a> and have read the <a href="https://rolerecord.com/privacy" target="_blank" rel="noopener">Privacy policy</a>, both last changed 9 December 2026.</p> </form>',
     );
   });
 

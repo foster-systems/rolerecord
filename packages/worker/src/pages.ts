@@ -1,11 +1,12 @@
 // Every page served to a person is assembled here: one document, one inline
 // stylesheet, its font from this origin. Nothing is echoed unescaped, and an
-// address only in a hidden field on its way to a checkout. The only external
-// reference is Turnstile's script, and never on a page a secret is typed into;
-// the only inline script copies the word on "You're set".
+// address only in a hidden field on its way to a checkout or, after a refused
+// code request, in step one's field. The only external reference is
+// Turnstile's script, and never on a page a secret is typed into; the only
+// inline script copies the word on "You're set".
 import TOKENS from '../../site/tokens.css';
 import { escapeHtml } from './mail.js';
-import { isAddress, normaliseAddress, TURNSTILE_SCRIPT } from './signin.js';
+import { isAddress, MAX_ADDRESS, normaliseAddress, TURNSTILE_SCRIPT } from './signin.js';
 import { SUPPORT_ADDRESS } from './support.js';
 
 export { escapeHtml };
@@ -14,6 +15,9 @@ export { escapeHtml };
 // and nothing about anybody else's account.
 export const ADDRESS_MESSAGE = 'That does not look like an email address. Check it and try again.';
 export const CHALLENGE_MESSAGE = 'The check did not pass. Try again.';
+/** The form came without Turnstile's field: its script never ran (blocked, or not yet loaded). */
+export const BLOCKED_MESSAGE =
+  'The security check from Cloudflare did not load. Reload the page; if it still fails, turn off blocking for this page or try another browser.';
 export const LATER_MESSAGE = 'Try again later.';
 export const SEND_MESSAGE = 'The code could not be sent. Try again in a moment.';
 export const CODE_MESSAGE = 'That code was not right. Check it and try again.';
@@ -120,6 +124,22 @@ export function hidden(pending: string): string {
   return `        <input type="hidden" name="pending" value="${escapeHtml(pending)}">`;
 }
 
+/** Step one's address field; a refused request shows the address as typed. */
+export function emailInput(address = ''): string {
+  return `<input id="email" name="email" type="email" autocomplete="email" spellcheck="false" required${address === '' ? '' : ` value="${escapeHtml(address)}"`}>`;
+}
+
+/** The address as typed, for step one shown again; `html` serves that page `no-store`. */
+export function typedAddress(form: FormData): string {
+  const typed = field(form, 'email').trim();
+  return typed.length > MAX_ADDRESS ? '' : typed;
+}
+
+/** Step one shown again after a refusal; with an address in it, the browser does not keep it. */
+export function stepOne(body: string, status: number, typed: string): Response {
+  return html(body, status, typed === '' ? null : typed);
+}
+
 /** The address the sign-in code page carries to its next step; never what the registry stores. */
 export function addressField(address: string | null): string {
   return address === null ? '' : `\n        <input type="hidden" name="email" value="${escapeHtml(address)}">`;
@@ -178,7 +198,7 @@ ${hidden(pending)}
 }
 
 /**
- * `secret`: the proved address the page carries, which the browser must not
+ * `secret`: the address the page carries, proved or typed, which the browser must not
  * keep (`docs/hosting/data-promises.md`). Any other page is kept for the back button:
  * under `no-store` going back resends the form, which a spent code or id refuses.
  * Only `frame-ancestors`: `form-action 'self'` would block the redirects to

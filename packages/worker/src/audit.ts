@@ -130,6 +130,7 @@ export const AUDIT_AUTH_KINDS = [
   'grant_refused',
   'bearer_refused',
   'turnstile_refused',
+  'turnstile_missing',
   'code_sent',
   'code_send_failed',
   'code_refused',

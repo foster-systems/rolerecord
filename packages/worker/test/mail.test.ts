@@ -81,8 +81,8 @@ describe('the mails RoleRecord sends [story:A2, X3]', () => {
     }
   });
 
-  it('C1605 - the Worker\'s mails are the code, support\'s two and paid hosting\'s five', () => {
-    expect(Object.keys(MAILS)).toEqual(['code', 'support', 'support received', 'payment notice', 'subscription confirmed', 'withdrawn', 'withdrawal not confirmed', 'daily run failed']);
+  it('C1605 - the Worker\'s mails are the code, support\'s two and paid hosting\'s six', () => {
+    expect(Object.keys(MAILS)).toEqual(['code', 'support', 'support received', 'payment notice', 'subscription confirmed', 'voucher ends', 'withdrawn', 'withdrawal not confirmed', 'daily run failed']);
   });
 
   it('C1494 - no mail asks a question', () => {

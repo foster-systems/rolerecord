@@ -35,16 +35,18 @@ import {
   renderWithdrawPage,
   WITHDRAW_EXPIRED_PAGE,
   WITHDRAW_UNFINISHED_PAGE,
+  voucherEndsMail,
   withdrawalUnconfirmedMail,
   withdrawnMail,
 } from '../src/hosting.js';
 import type { Mail } from '../src/mail.js';
-import { EXPIRED_PAGE } from '../src/pages.js';
+import { BLOCKED_MESSAGE, EXPIRED_PAGE } from '../src/pages.js';
 import { codeMail } from '../src/signin.js';
 import { receivedMail, supportMail } from '../src/support.js';
 
 export const PAGES: Record<string, string> = {
   'sign-in': renderSignInPage({ pending: 'p', siteKey: 'site', available: true, message: 'Try again later.' }),
+  'sign-in, check blocked': renderSignInPage({ pending: 'p', siteKey: 'site', available: true, message: BLOCKED_MESSAGE, address: 'ada@example.test' }),
   'sign-in, unavailable': renderSignInPage({ pending: 'p', siteKey: '', available: false }),
   'email code': renderCodePage({ pending: 'p', address: 'a@example.com', message: 'That code was not right.' }),
   'access code': renderConsentPage({ pending: 'p' }),
@@ -82,6 +84,7 @@ export const MAILS: Record<string, Mail> = {
   'support received': receivedMail(),
   'payment notice': noticeMail({ until: Date.UTC(2026, 11, 20) }),
   'subscription confirmed': confirmedMail({ periodEnd: Date.UTC(2027, 11, 6), startedAt: Date.UTC(2026, 11, 6) }),
+  'voucher ends': voucherEndsMail(Date.UTC(2027, 0, 8)),
   withdrawn: withdrawnMail(Date.UTC(2027, 0, 5)),
   'withdrawal not confirmed': withdrawalUnconfirmedMail('00000000-0000-4000-8000-000000000000'),
   'daily run failed': dailyRunMail(Date.UTC(2027, 0, 5, 4), ['payment mail 1 for 00000000-0000-4000-8000-000000000000: Resend answered 500']),

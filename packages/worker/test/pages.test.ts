@@ -170,6 +170,7 @@ describe('the pages a person sees [story:X3]', () => {
     const LEGAL = ['https://rolerecord.com/terms', 'https://rolerecord.com/privacy', 'https://rolerecord.com/pl/terms', 'https://rolerecord.com/pl/privacy'];
     const leaving: Record<string, string[]> = {
       'sign-in': LEGAL,
+      'sign-in, check blocked': LEGAL,
       'access code': LEGAL,
     };
     for (const [where, html] of Object.entries(PAGES)) {

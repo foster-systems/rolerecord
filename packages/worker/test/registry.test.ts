@@ -73,7 +73,7 @@ describe('finding a person by their access code', () => {
         .map((row) => row.name)
         .sort(),
     );
-    expect(columns).toEqual(['access_until', 'code_digest', 'confirmed_sub', 'email', 'email_hash', 'enrolled_at', 'id', 'label', 'notice_stage', 'read_only_since', 'renews', 'sub_id', 'voucher']);
+    expect(columns).toEqual(['access_until', 'code_digest', 'confirmed_sub', 'email', 'email_hash', 'enrolled_at', 'id', 'label', 'notice_stage', 'read_only_since', 'renews', 'sub_id', 'voucher', 'voucher_until']);
 
     const stored = await inRegistry((sql) =>
       sql
@@ -250,7 +250,7 @@ describe('the dropped columns', () => {
       growth: sql.exec('select * from growth_day').toArray(),
       pending: sql.exec<{ request: string }>('select request from pending order by request').toArray().map((row) => row.request),
     }));
-    expect(after.tenant).toEqual(['access_until', 'code_digest', 'confirmed_sub', 'email', 'email_hash', 'enrolled_at', 'id', 'label', 'notice_stage', 'read_only_since', 'renews', 'sub_id', 'voucher']);
+    expect(after.tenant).toEqual(['access_until', 'code_digest', 'confirmed_sub', 'email', 'email_hash', 'enrolled_at', 'id', 'label', 'notice_stage', 'read_only_since', 'renews', 'sub_id', 'voucher', 'voucher_until']);
     expect(after.growth).toEqual([{ day: '2026-11-01', accounts: 3, monthly: 2 }]);
     expect(after.pending).toEqual(['delete', 'withdraw', 'withdraw:confirm', '{"clientId":"c"}']);
     expect((await registryStub().consent(signIn, await sha256Hex(alice.code), NOW)).kind).toBe('granted');

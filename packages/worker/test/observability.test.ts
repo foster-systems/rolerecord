@@ -1,8 +1,8 @@
 // Compares the `observability` block in `wrangler.jsonc` with the live settings
 // of production and staging, which inherits it: a dashboard click or an
 // old-branch deploy can leave something else in force, and the data promises
-// are about what is in force. This and the address
-// check are the cases that leave `workerd`; they skip without
+// are about what is in force. This, the address check and
+// `turnstile-widget.test.ts` are the cases that leave `workerd`; they skip without
 // `CLOUDFLARE_API_TOKEN`, so CI stays green.
 import { describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:workers';

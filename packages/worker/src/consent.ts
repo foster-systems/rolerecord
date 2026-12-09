@@ -16,12 +16,14 @@ import { ADDRESS_HEADER, callerKey, limited, RL_SIGNIN_IP } from './ratelimit.js
 import {
   ADDRESS_MESSAGE,
   away,
+  BLOCKED_MESSAGE,
   CHALLENGE_MESSAGE,
   challengeHead,
   challengeWidget,
   CODE_MESSAGE,
   codePage,
   codesSpentMessage,
+  emailInput,
   errorLine,
   EXPIRED_PAGE,
   field,
@@ -32,6 +34,8 @@ import {
   LATER_MESSAGE,
   page,
   SEND_MESSAGE,
+  stepOne,
+  typedAddress,
 } from './pages.js';
 import {
   budgetAddress,
@@ -105,7 +109,7 @@ const disclosure = (paid: boolean): string => `      <ul>
       </ul>`;
 
 /** The "Last changed" date of the terms and the privacy policy, as the sign-in page posts it. */
-export const LEGAL_CHANGED = '6 December 2026';
+export const LEGAL_CHANGED = '9 December 2026';
 
 const ACCEPTANCE = `        <p class="note">By continuing you agree to the
           ${away('https://rolerecord.com/terms', 'Terms')} and have read the
@@ -132,13 +136,14 @@ export function renderSignInPage(params: {
   available: boolean;
   message?: string;
   paid?: boolean;
+  address?: string;
 }): string {
   const form = params.available
     ? `      <p>Enter your email address. We will send you a six-digit code.</p>${errorLine(params.message)}
       <form method="post" action="${EMAIL_ROUTE}">
 ${hidden(params.pending)}
         <label for="email">Your email address</label>
-        <input id="email" name="email" type="email" autocomplete="email" spellcheck="false" required>${challengeWidget(params.siteKey)}
+        ${emailInput(params.address)}${challengeWidget(params.siteKey)}
         <button type="submit">Send me a code</button>
 ${ACCEPTANCE}
       </form>`
@@ -201,7 +206,7 @@ export function renderLinkPage(params: {
       <form method="post" action="${EMAIL_ROUTE}">
 ${hidden(params.finish)}
         <label for="email">Your email address</label>
-        <input id="email" name="email" type="email" autocomplete="email" spellcheck="false" required>${challengeWidget(params.siteKey)}
+        ${emailInput()}${challengeWidget(params.siteKey)}
         <button type="submit">Send me a code</button>
       </form>`
     : errorLine(params.message);
@@ -253,7 +258,7 @@ export function renderSetPage(finish: string, trialEnds: number | null = null): 
       <button type="button" class="say" data-copy="RoleRecord">${COPY_ICON}<span aria-live="polite">RoleRecord</span></button>
       <p class="note">Your assistant shows where your record stands and what to do
         next. The first time, tap <strong>Build my record</strong> and attach your CVs or LinkedIn profile.</p>${
-          trialEnds === null ? '' : `\n      <p class="note">Your free trial runs until ${longDate(trialEnds)}.</p>`
+          trialEnds === null ? '' : `\n      <p class="note">Your free hosting runs until ${longDate(trialEnds)}.</p>`
         }
       <form method="post" action="${FINISH_ROUTE}">
 ${hidden(finish)}
@@ -263,16 +268,19 @@ ${hidden(finish)}
   );
 }
 
-function signInPage(env: Env, pending: string, message?: string, status = 200): Response {
-  return html(
+// `address`: the one a refused request typed, shown again; `''` for none.
+function signInPage(env: Env, pending: string, message?: string, status = 200, address = ''): Response {
+  return stepOne(
     renderSignInPage({
       pending,
       siteKey: challengeSiteKey(env),
       available: signInConfigured(env),
       paid: hosted(env),
+      address,
       ...(message === undefined ? {} : { message }),
     }),
     status,
+    address,
   );
 }
 
@@ -381,21 +389,24 @@ export async function handleSignInEmail(
   if (form === null) return html(EXPIRED_PAGE, 400);
   const pending = field(form, 'pending');
   const outcome = await requestEmailCode({ request, env, form, deps, pending });
+  const typed = typedAddress(form);
   switch (outcome.kind) {
     case 'unavailable':
       return signInPage(env, pending, undefined, 400);
+    case 'blocked':
+      return signInPage(env, pending, BLOCKED_MESSAGE, 400, typed);
     case 'challenge':
-      return signInPage(env, pending, CHALLENGE_MESSAGE, 400);
+      return signInPage(env, pending, CHALLENGE_MESSAGE, 400, typed);
     case 'address':
-      return signInPage(env, pending, ADDRESS_MESSAGE, 400);
+      return signInPage(env, pending, ADDRESS_MESSAGE, 400, typed);
     case 'limited':
-      return signInPage(env, pending, LATER_MESSAGE, 429);
+      return signInPage(env, pending, LATER_MESSAGE, 429, typed);
     case 'spent':
-      return signInPage(env, pending, codesSpentMessage(), 429);
+      return signInPage(env, pending, codesSpentMessage(), 429, typed);
     case 'expired':
       return html(EXPIRED_PAGE, 400);
     case 'send_failed':
-      return signInPage(env, pending, SEND_MESSAGE, 502);
+      return signInPage(env, pending, SEND_MESSAGE, 502, typed);
     case 'sent': {
       const address = formAddress(form);
       return html(renderCodePage({ pending, address }), 200, address);
@@ -405,6 +416,7 @@ export async function handleSignInEmail(
 
 export type CodeRequestOutcome =
   | { readonly kind: 'unavailable' }
+  | { readonly kind: 'blocked' }
   | { readonly kind: 'challenge' }
   | { readonly kind: 'address' }
   | { readonly kind: 'limited' }
@@ -430,6 +442,11 @@ export async function requestEmailCode(params: {
   if (!signInConfigured(env)) return { kind: 'unavailable' };
 
   if (turnstileCheckOn(env)) {
+    // Turnstile's script adds its field to the form; without the field, the script never ran.
+    if (!form.has(TURNSTILE_FIELD)) {
+      await note(env, 'turnstile_missing');
+      return { kind: 'blocked' };
+    }
     const passed = await deps.verifier.verify(
       field(form, TURNSTILE_FIELD),
       params.request.headers.get(ADDRESS_HEADER) || undefined,

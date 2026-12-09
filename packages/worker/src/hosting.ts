@@ -14,6 +14,7 @@ import {
   challengeWidget,
   codePage,
   destructiveForm,
+  emailInput,
   errorLine,
   expiredPage,
   field,
@@ -24,7 +25,7 @@ import {
   SUPPORT_LINK,
 } from './pages.js';
 import { purgeFinished, purgeTenant } from './purge.js';
-import { PAYING, PENDING_TTL, type Access, type AccessNotice } from './registry.js';
+import { ENDED, PAYING, PENDING_TTL, type Access, type AccessNotice } from './registry.js';
 import { newSecret, sha256Hex } from './secrets.js';
 import { challengeSiteKey, resendEndpoint, signInConfigured } from './signin.js';
 import {
@@ -35,6 +36,7 @@ import {
   readSubscription,
   refundSubscription,
   signedByStripe,
+  withdrawn,
   type StripeSubscription,
 } from './stripe.js';
 import { SUPPORT_NOTICE_TO } from './support.js';
@@ -91,6 +93,7 @@ interface StartParams {
   siteKey: string;
   available: boolean;
   message?: string;
+  address?: string;
 }
 
 function startPage(params: StartParams & { title: string; intro: string; action: string }): string {
@@ -101,7 +104,7 @@ function startPage(params: StartParams & { title: string; intro: string; action:
       <form method="post" action="${params.action}">
 ${hidden(params.pending)}
         <label for="email">Your email address</label>
-        <input id="email" name="email" type="email" autocomplete="email" spellcheck="false" required>${challengeWidget(siteKey)}
+        ${emailInput(params.address)}${challengeWidget(siteKey)}
         <button type="submit">Send me a code</button>
       </form>`
     : `      <p>This page is not available on this server. Write to ${SUPPORT_LINK}.</p>`;
@@ -114,11 +117,12 @@ ${form}`,
   );
 }
 
-function startParams(env: Env, pending: string, message?: string): StartParams {
+function startParams(env: Env, pending: string, message?: string, address = ''): StartParams {
   return {
     pending,
     siteKey: challengeSiteKey(env),
     available: signInConfigured(env),
+    address,
     ...(message === undefined ? {} : { message }),
   };
 }
@@ -196,7 +200,7 @@ export const PAY_FLOW: LegFlow = {
   leg: 'pay',
   expiredPage: PAY_EXPIRED_PAGE,
   spent: ': once you show the account is yours, you can pay.',
-  start: (env, pending, message) => renderPayPage(startParams(env, pending, message)),
+  start: (env, pending, message, address) => renderPayPage(startParams(env, pending, message, address)),
   code: (params) => codePageFor(PAY_CODE_ROUTE, PAY_ROUTE, params),
   proved: (env, tenantId) => payStep(env, tenantId, null),
 };
@@ -273,7 +277,7 @@ export const WITHDRAW_FLOW: LegFlow = {
   leg: 'withdraw',
   expiredPage: WITHDRAW_EXPIRED_PAGE,
   spent: ': once you show the account is yours, you can withdraw.',
-  start: (env, pending, message) => renderWithdrawPage(startParams(env, pending, message)),
+  start: (env, pending, message, address) => renderWithdrawPage(startParams(env, pending, message, address)),
   code: (params) => codePageFor(WITHDRAW_CODE_ROUTE, WITHDRAW_ROUTE, params),
   async proved(env, tenantId) {
     const now = Date.now();
@@ -382,7 +386,7 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<R
   if (tenantId === null || !isTenantId(tenantId)) return new Response('ok\n');
 
   const registry = createRegistryObject(env);
-  const applied = await registry.applySubscription(tenantId, subscription, Date.now());
+  const applied = await apply(env, tenantId, subscription, Date.now());
   // The account was deleted: nobody pays for a record that is gone.
   if (applied === null) {
     if (PAYING.includes(subscription.status)) await cancelSubscription(env, subscription.id);
@@ -395,6 +399,19 @@ export async function handleStripeWebhook(request: Request, env: Env): Promise<R
     await registry.confirmed(tenantId, subscription.id);
   }
   return new Response('ok\n');
+}
+
+/** Stripe's record applied; an ended one during a revoked voucher's notice is checked for a withdrawal (H6). */
+async function apply(
+  env: Env,
+  tenantId: string,
+  subscription: StripeSubscription,
+  now: number,
+): Promise<{ confirm: string | null; cancel: string | null } | null> {
+  const registry = createRegistryObject(env);
+  const refunded =
+    ENDED.includes(subscription.status) && (await registry.voucherRevoked(tenantId)) && (await withdrawn(env, subscription.id));
+  return registry.applySubscription(tenantId, { ...subscription, refunded }, now);
 }
 
 // --- the daily run --------------------------------------------------------------------
@@ -415,7 +432,7 @@ export async function hostingDay(env: OAuthEnv, now: number): Promise<void> {
   for (const { tenantId, subId } of await registry.subscriptionsToCheck(now)) {
     try {
       const subscription = await readSubscription(env, subId);
-      if (subscription !== null) await registry.applySubscription(tenantId, subscription, now);
+      if (subscription !== null) await apply(env, tenantId, subscription, now);
     } catch (error) {
       failed(`reading the subscription of ${tenantId}`, error);
     }
@@ -442,6 +459,27 @@ export async function hostingDay(env: OAuthEnv, now: number): Promise<void> {
   throw new Error(`rolerecord: the daily hosting run had ${String(failures.length)} failures; the operator was mailed.`);
 }
 
+// --- vouchers --------------------------------------------------------------------------
+
+/** H6: revokes the voucher and mails the Terms' notice when access will end. */
+export async function revokeVoucher(
+  env: Env,
+  tenantId: string,
+  now: number,
+): Promise<{ until: number | null; notice: 'sent' | 'failed' | 'none' } | false | null> {
+  const revoked = await createRegistryObject(env).revokeVoucher(tenantId, now, hosted(env));
+  if (!revoked) return revoked;
+  const { email, until } = revoked;
+  if (until === null || email === null) return { until, notice: 'none' };
+  const sent = await sendMail(env, email, voucherEndsMail(until)).then(
+    () => true,
+    () => false,
+  );
+  // The notice runs from the mail: without it, the revoke is undone.
+  if (!sent) await createRegistryObject(env).giveVoucher(tenantId);
+  return { until, notice: sent ? 'sent' : 'failed' };
+}
+
 // --- mails ---------------------------------------------------------------------------
 
 export function noticeMail(notice: Pick<AccessNotice, 'until'>): Mail {
@@ -451,6 +489,16 @@ export function noticeMail(notice: Pick<AccessNotice, 'until'>): Mail {
     `Your RoleRecord hosting ends on ${date}. To keep saving to your career record, pay USD 20 a year, VAT included:\n` +
       `${MAIL_ORIGIN}${PAY_ROUTE}\n\n` +
       `If you do not pay, your career record turns read-only on ${date}. You can still read and export it for 30 days, and then it is deleted.\n`,
+  );
+}
+
+export function voucherEndsMail(until: number): Mail {
+  const date = longDate(until);
+  return mail(
+    `Your free RoleRecord hosting ends on ${date}`,
+    `We revoked your RoleRecord voucher, so your free hosting ends on ${date}. If your hosting is paid, nothing changes. If not, pay USD 20 a year, VAT included, to keep saving to your career record:\n` +
+      `${MAIL_ORIGIN}${PAY_ROUTE}\n\n` +
+      `Unpaid, your career record turns read-only on ${date}. You can still read and export it for 30 days, and then it is deleted.\n`,
   );
 }
 

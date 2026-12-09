@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/index.js';
 import { hmacHex, RESEND_ENDPOINT, TURNSTILE_FIELD } from '../src/signin.js';
 import { SUPPORT_HOOK_ROUTE, SUPPORT_NOTICE_TO } from '../src/support.js';
+import { longDate } from '../src/view.js';
 import {
   admin,
   anAddress,
@@ -93,6 +94,7 @@ let stripeCalls: StripeCall[] = [];
 let sentMails: SentMail[] = [];
 let subscriptions = new Map<string, StubSubscription>();
 let checkoutSessions = new Map<string, { id: string; tenantId: string; subscription: string | null }>();
+let refunds = new Map<string, { amount: number; status: string }[]>();
 let seq = 0;
 
 function putSubscription(input: {
@@ -147,10 +149,15 @@ function serializeSubscription(sub: StubSubscription): Record<string, unknown> {
       id: `in_${sub.id}`,
       payment_intent: sub.paymentIntent,
       payments: {
-        data: [{ status: 'paid', payment: { payment_intent: sub.paymentIntent } }],
+        data: [{ status: 'paid', amount_paid: 2000, payment: { payment_intent: sub.paymentIntent } }],
       },
     },
   };
+}
+
+/** A refund on the payment, as Stripe's dashboard or the withdraw page makes one. */
+function refund(intent: string, amount: number, status = 'succeeded'): void {
+  refunds.set(intent, [...(refunds.get(intent) ?? []), { amount, status }]);
 }
 
 function installFetchStub(): void {
@@ -158,6 +165,7 @@ function installFetchStub(): void {
   sentMails = [];
   subscriptions = new Map();
   checkoutSessions = new Map();
+  refunds = new Map();
   seq = 0;
 
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -245,7 +253,12 @@ function installFetchStub(): void {
         }
       }
 
+      if (request.method === 'GET' && path === '/refunds') {
+        return Response.json({ object: 'list', data: refunds.get(url.searchParams.get('payment_intent') ?? '') ?? [] });
+      }
+
       if (request.method === 'POST' && path === '/refunds') {
+        refund(params['payment_intent'] ?? '', 2000);
         return Response.json({
           id: `re_test_${String(++seq)}`,
           status: 'succeeded',
@@ -977,44 +990,172 @@ describe('RoleRecord hosting, trial, billing, self-hosting and vouchers', () => 
     expect(isErrorOf(await saveRecord(hosted.client, 'hosted expired'))).toBe(true);
   });
 
-  it('[story:H6.2] revoking a voucher ends access as in H4: read-only, then deletion 30 days later unless paid', async () => {
-    // 1. Unpaid after revocation -> read-only immediately, deleted 30 days later
+  it('[story:H6.2] revoking a voucher mails the notice and ends access 30 days later as in H4: read-only, then deletion 30 days after that unless paid', async () => {
+    const revoke = async (tenantId: string): Promise<{ until: number | null; notice: string }> => {
+      expect((await postJsonAdmin('/admin/voucher', { tenantId })).status).toBe(200);
+      const response = await postJsonAdmin('/admin/voucher-revoke', { tenantId });
+      expect(response.status, await response.clone().text()).toBe(200);
+      return (await response.json()) as { until: number | null; notice: string };
+    };
+
+    // 1. Unpaid: the notice goes out, access runs 30 more days, then H4
     const unpaid = await createTrialPerson('h62-unpaid');
-    expect(isErrorOf(await saveRecord(unpaid.client, 'v1'))).toBe(false);
-    expect((await postJsonAdmin('/admin/voucher', { tenantId: unpaid.tenantId })).status).toBe(200);
-
     const revokedAt = Date.now();
-    const revokeResp = await postJsonAdmin('/admin/voucher-revoke', { tenantId: unpaid.tenantId });
-    expect(revokeResp.status, await revokeResp.clone().text()).toBe(200);
+    const { until, notice } = await revoke(unpaid.tenantId);
+    expect(until).not.toBeNull();
+    const end = until ?? 0;
+    expect(end - revokedAt).toBeGreaterThanOrEqual(30 * DAY);
+    expect(end - Date.now()).toBeLessThanOrEqual(30 * DAY);
+    expect(notice).toBe('sent');
+    const revokeMails = mailsTo(unpaid.address).filter((m) => m.subject.startsWith('Your free RoleRecord hosting ends'));
+    expect(revokeMails).toHaveLength(1);
+    expect(revokeMails[0]?.subject).toBe(`Your free RoleRecord hosting ends on ${longDate(end)}`);
+    expect(revokeMails[0]?.text).toContain('/account/pay');
+    const home = textOf(await unpaid.client.callTool({ name: 'show_career_home', arguments: {} }));
+    expect(home).toContain(`Free hosting until ${longDate(end)}`);
+    expect(home).toMatch(/\/account\/pay/);
 
-    const blocked = await saveRecord(unpaid.client, 'blocked after revoke');
+    await runDay(end - 60_000);
+    expect(isErrorOf(await saveRecord(unpaid.client, 'saves the day before'))).toBe(false);
+    await runDay(end + 60_000);
+    const blocked = await saveRecord(unpaid.client, 'blocked after the notice');
     expect(isErrorOf(blocked)).toBe(true);
     expect(textOf(blocked)).toMatch(/\/account\/pay/);
     expect(isErrorOf(await unpaid.client.callTool({ name: 'get_career_record', arguments: {} }))).toBe(false);
     expect(isErrorOf(await unpaid.client.callTool({ name: 'export_career_record', arguments: {} }))).toBe(false);
-
-    await runDay(revokedAt + 29 * DAY);
+    await runDay(end + 29 * DAY);
     expect(await registryStub().get(unpaid.tenantId)).not.toBeNull();
-
-    await runDay(revokedAt + 30 * DAY + 60_000);
+    await runDay(end + 30 * DAY + 60_000);
     expect(await registryStub().get(unpaid.tenantId)).toBeNull();
 
-    // 2. Paid before 30 days -> restores write access and is NOT deleted
+    // 2. Paid during the notice: write access stays and the account is not deleted
     const paid = await createTrialPerson('h62-paid');
-    expect((await postJsonAdmin('/admin/voucher', { tenantId: paid.tenantId })).status).toBe(200);
-    expect((await postJsonAdmin('/admin/voucher-revoke', { tenantId: paid.tenantId })).status).toBe(200);
-    expect(isErrorOf(await saveRecord(paid.client, 'read-only'))).toBe(true);
-
-    await activateSubscription(paid.tenantId, {
-      status: 'active',
-      startedAt: revokedAt + 5 * DAY,
-      paidUntil: revokedAt + 370 * DAY,
-    });
-    expect(isErrorOf(await saveRecord(paid.client, 'paid after revoke'))).toBe(false);
-
-    await runDay(revokedAt + 35 * DAY);
+    await revoke(paid.tenantId);
+    await activateSubscription(paid.tenantId, { startedAt: revokedAt + 5 * DAY, paidUntil: revokedAt + 370 * DAY });
+    await runDay(revokedAt + 65 * DAY);
     expect(await registryStub().get(paid.tenantId)).not.toBeNull();
+    expect(isErrorOf(await saveRecord(paid.client, 'paid after revoke'))).toBe(false);
   });
+
+  it('C1849 - a revoked voucher keeps access to its day whatever Stripe sends, then ends unless paid on; a withdrawal, on the page or refunded in Stripe, ends it at once, a failed mail undoes it, a second revoke is refused', async () => {
+    const revoke = async (tenantId: string): Promise<{ until: number | null; notice: string }> => {
+      expect((await postJsonAdmin('/admin/voucher', { tenantId })).status).toBe(200);
+      const response = await postJsonAdmin('/admin/voucher-revoke', { tenantId });
+      expect(response.status, await response.clone().text()).toBe(200);
+      return (await response.json()) as { until: number | null; notice: string };
+    };
+    const noticesTo = (address: string): SentMail[] =>
+      mailsTo(address).filter((m) => m.subject.startsWith('Your free RoleRecord hosting ends'));
+    const start = Date.now();
+
+    // No address: the date is set and nothing is mailed
+    const enrolled = await enrol('h62-no-address');
+    const silent = await revoke(enrolled.tenantId);
+    expect(silent.notice).toBe('none');
+    expect((await registryStub().access(enrolled.tenantId, Date.now(), true))?.until).toBe(silent.until);
+
+    // A subscription cancelled and ended during the notice cannot cut it short
+    const ending = await createTrialPerson('h62-ending');
+    const sub = await activateSubscription(ending.tenantId, { paidUntil: start + 3 * DAY, cancelAtPeriodEnd: true });
+    const short = await revoke(ending.tenantId);
+    expect(short.notice).toBe('sent');
+    expect(noticesTo(ending.address)).toHaveLength(1);
+    putSubscription({ ...sub, status: 'canceled' });
+    await postStripeEvent({ type: 'customer.subscription.deleted', object: { id: sub.id, object: 'subscription' } });
+    await runDay(start + 5 * DAY);
+    expect(isErrorOf(await saveRecord(ending.client, 'within the notice'))).toBe(false);
+    await runDay((short.until ?? 0) + 3 * DAY);
+    expect(isErrorOf(await saveRecord(ending.client, 'after the notice'))).toBe(true);
+
+    // A renewing subscription stays linked: it renews past the notice and access goes on
+    const renewing = await createTrialPerson('h62-renewing');
+    const live = await activateSubscription(renewing.tenantId, { paidUntil: start + 10 * DAY });
+    const notice = await revoke(renewing.tenantId);
+    expect(notice.notice).toBe('sent');
+    expect(await registryStub().subscriptionOf(renewing.tenantId)).toBe(live.id);
+    await activateSubscription(renewing.tenantId, { id: live.id, paidUntil: start + 375 * DAY });
+    await runDay(start + 35 * DAY);
+    expect(isErrorOf(await saveRecord(renewing.client, 'renewed past the notice'))).toBe(false);
+
+    // A renewal that fails during the notice: the notice runs on, with the pay link
+    const failing = await createTrialPerson('h62-failing');
+    const due = await activateSubscription(failing.tenantId, { paidUntil: start + 10 * DAY });
+    const failingNotice = await revoke(failing.tenantId);
+    putSubscription({ ...due, status: 'unpaid' });
+    await postStripeEvent({ type: 'customer.subscription.updated', object: { id: due.id, object: 'subscription' } });
+    expect(await registryStub().access(failing.tenantId, Date.now(), true)).toMatchObject({ kind: 'trial', until: failingNotice.until });
+
+    // A withdrawal ends access and the notice at once: on the page, or refunded and cancelled in Stripe
+    const withdrawing = await createTrialPerson('h62-withdrawing');
+    await revoke(withdrawing.tenantId);
+    await registryStub().endAccessNow(withdrawing.tenantId, Date.now());
+    expect((await registryStub().access(withdrawing.tenantId, Date.now(), true))?.kind).toBe('read-only');
+    const cancelInStripe = async (tenantId: string, options: { refundFirst?: number; refundAfter?: number }): Promise<void> => {
+      const sub = await activateSubscription(tenantId, { paidUntil: start + 365 * DAY });
+      await revoke(tenantId);
+      if (options.refundFirst !== undefined) refund(sub.paymentIntent, options.refundFirst);
+      putSubscription({ ...sub, status: 'canceled' });
+      await postStripeEvent({ type: 'customer.subscription.deleted', object: { id: sub.id, object: 'subscription' } });
+      if (options.refundAfter !== undefined) refund(sub.paymentIntent, options.refundAfter);
+    };
+    const bySupport = await createTrialPerson('h62-withdrawing-by-support');
+    await cancelInStripe(bySupport.tenantId, { refundFirst: 2000 });
+    expect((await registryStub().access(bySupport.tenantId, Date.now(), true))?.kind).toBe('read-only');
+    expect(isErrorOf(await saveRecord(bySupport.client, 'withdrawn by support'))).toBe(true);
+    // Cancelled first, refunded after: the daily run reads it back and ends the notice
+    const refundedLate = await createTrialPerson('h62-refunded-late');
+    await cancelInStripe(refundedLate.tenantId, { refundAfter: 2000 });
+    expect((await registryStub().access(refundedLate.tenantId, Date.now(), true))?.kind).toBe('trial');
+    await runDay(start + 2 * DAY);
+    expect((await registryStub().access(refundedLate.tenantId, start + 2 * DAY, true))?.kind).toBe('read-only');
+    // A partial refund is no withdrawal: the notice runs on
+    const partly = await createTrialPerson('h62-partly-refunded');
+    await cancelInStripe(partly.tenantId, { refundFirst: 500 });
+    await runDay(start + 2 * DAY);
+    expect((await registryStub().access(partly.tenantId, start + 2 * DAY, true))?.kind).toBe('trial');
+
+    // A subscription that ended while the voucher held: a later revoke shows the date and the pay link
+    const lapsed = await createTrialPerson('h62-lapsed');
+    expect((await postJsonAdmin('/admin/voucher', { tenantId: lapsed.tenantId })).status).toBe(200);
+    const old = await activateSubscription(lapsed.tenantId, { paidUntil: start + 3 * DAY });
+    putSubscription({ ...old, status: 'canceled' });
+    await postStripeEvent({ type: 'customer.subscription.deleted', object: { id: old.id, object: 'subscription' } });
+    const lapsedResponse = await postJsonAdmin('/admin/voucher-revoke', { tenantId: lapsed.tenantId });
+    const lapsedUntil = ((await lapsedResponse.json()) as { until: number }).until;
+    expect(await registryStub().access(lapsed.tenantId, start + 10 * DAY, true)).toMatchObject({ kind: 'trial', until: lapsedUntil });
+    // Past its day, before the daily run: access has ended
+    expect((await registryStub().access(lapsed.tenantId, lapsedUntil + 60_000, true))?.kind).toBe('read-only');
+
+    // A failed notice mail undoes the revoke, so a retry starts the 30 days again
+    const unmailed = await createTrialPerson('h62-unmailed');
+    expect((await postJsonAdmin('/admin/voucher', { tenantId: unmailed.tenantId })).status).toBe(200);
+    const stub = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      new Request(input as RequestInfo, init).url === RESEND_ENDPOINT
+        ? new Response('down', { status: 500 })
+        : stub(input, init)) as typeof fetch;
+    expect((await postJsonAdmin('/admin/voucher-revoke', { tenantId: unmailed.tenantId })).status).toBe(502);
+    globalThis.fetch = stub;
+    expect((await registryStub().access(unmailed.tenantId, Date.now(), true))?.kind).toBe('full');
+    expect((await postJsonAdmin('/admin/voucher-revoke', { tenantId: unmailed.tenantId })).status).toBe(200);
+    expect(noticesTo(unmailed.address)).toHaveLength(1);
+
+    // A second revoke is refused and mails nothing; giving a voucher again undoes the revoke
+    expect((await postJsonAdmin('/admin/voucher-revoke', { tenantId: renewing.tenantId })).status).toBe(409);
+    expect(noticesTo(renewing.address)).toHaveLength(1);
+    const undone = await createTrialPerson('h62-undone');
+    const first = await revoke(undone.tenantId);
+    expect((await postJsonAdmin('/admin/voucher', { tenantId: undone.tenantId })).status).toBe(200);
+    await runDay((first.until ?? 0) + 60_000);
+    expect(isErrorOf(await saveRecord(undone.client, 'voucher given back'))).toBe(false);
+
+    // A server with no payments: the voucher goes, nothing ends, nothing is mailed
+    useEnv(SELF_HOSTED_ENV);
+    const selfHosted = await createTrialPerson('h62-self');
+    expect(await revoke(selfHosted.tenantId)).toMatchObject({ until: null, notice: 'none' });
+    expect(noticesTo(selfHosted.address)).toHaveLength(0);
+    expect((await postJsonAdmin('/admin/voucher-revoke', { tenantId: selfHosted.tenantId })).status).toBe(409);
+  }, 30_000);
 
   it('[story:H6.3] every account that exists when paid hosting starts gets a voucher', async () => {
     const enrolled = await enrol('Pre-existing enrolled');

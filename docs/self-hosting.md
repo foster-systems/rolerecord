@@ -79,8 +79,9 @@ mail, and the first sign-in creates the account, with no enrolment. It needs:
 
 - `RESEND_API_KEY`, a [Resend](https://resend.com) API key that can send from
   your domain, as a secret, and `SIGN_IN_FROM` in `vars`, the sender address.
-- A bot check: a Turnstile widget's secret key as the secret `TURNSTILE_SECRET`,
-  its site key as `TURNSTILE_SITE_KEY` and `TURNSTILE_CHECK` `"on"`; or
+- A bot check: a Turnstile widget listing your Worker's hostname, its secret key
+  as the secret `TURNSTILE_SECRET`, its site key as `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_CHECK` `"on"`; or
   `TURNSTILE_CHECK` `"off"`. Per-address and per-network limits apply either way.
 
 ## 5. Deploy and check

@@ -11,17 +11,19 @@
 //   atomically, and the confirm page holds a one-shot secret, not an id.
 // - Deleting: an address with no account sees the same pages, so they reveal
 //   nothing about enrolment. Only a failed purge leg draws a different last page.
-// - No page or URL carries an address.
+// - No URL carries an address; only step one, refused, shows the typed one again.
 import { requestEmailCode, type OAuthEnv } from './consent.js';
 import { note } from './events.js';
 import {
   CODE_MESSAGE,
   ADDRESS_MESSAGE,
+  BLOCKED_MESSAGE,
   CHALLENGE_MESSAGE,
   challengeHead,
   codePage,
   destructiveForm,
   challengeWidget,
+  emailInput,
   errorLine,
   expiredPage,
   field,
@@ -32,6 +34,8 @@ import {
   LATER_MESSAGE,
   page,
   SEND_MESSAGE,
+  stepOne,
+  typedAddress,
   SUPPORT_LINK,
 } from './pages.js';
 import { purgeFinished, purgeTenant } from './purge.js';
@@ -53,6 +57,7 @@ export function renderLeavePage(params: {
   siteKey: string;
   available: boolean;
   message?: string;
+  address?: string;
 }): string {
   const form = params.available
     ? `      <p>Enter the email address you sign in with. We will send you a six-digit
@@ -60,7 +65,7 @@ export function renderLeavePage(params: {
       <form method="post" action="${DELETE_EMAIL_ROUTE}">
 ${hidden(params.pending)}
         <label for="email">Your email address</label>
-        <input id="email" name="email" type="email" autocomplete="email" spellcheck="false" required>${challengeWidget(params.siteKey)}
+        ${emailInput(params.address)}${challengeWidget(params.siteKey)}
         <button type="submit">Send me a code</button>
       </form>
       <p class="note">Ask your assistant to export your career first if you want
@@ -138,7 +143,8 @@ export interface LegFlow {
   /** Appended to the message when the address has spent its codes for the day. */
   readonly spent: string;
   /** Step 1's page, the form posting to `/account/<leg>/email`. */
-  start(env: Env, pending: string, message?: string): string;
+  /** `address`: the one a refused request typed, shown again; `''` for none. */
+  start(env: Env, pending: string, message?: string, address?: string): string;
   code(params: { pending: string; message?: string }): string;
   /** Step 3: the address is proved; `tenantId` is its account, or null. */
   proved(env: Env, tenantId: string | null): Promise<Response>;
@@ -148,11 +154,12 @@ export const DELETE_FLOW: LegFlow = {
   leg: 'delete',
   expiredPage: LEAVE_EXPIRED_PAGE,
   spent: ': once you show the account is yours, we delete it.',
-  start: (env, pending, message) =>
+  start: (env, pending, message, address = '') =>
     renderLeavePage({
       pending,
       siteKey: challengeSiteKey(env),
       available: signInConfigured(env),
+      address,
       ...(message === undefined ? {} : { message }),
     }),
   code: renderLeaveCodePage,
@@ -184,21 +191,26 @@ export async function handleLegEmail(
   const pending = field(form, 'pending');
 
   const outcome = await requestEmailCode({ request, env, form, deps, pending });
+  const typed = typedAddress(form);
+  const again = (message: string, status: number): Response =>
+    stepOne(flow.start(env, pending, message, typed), status, typed);
   switch (outcome.kind) {
     case 'unavailable':
       return html(flow.start(env, pending), 400);
+    case 'blocked':
+      return again(BLOCKED_MESSAGE, 400);
     case 'challenge':
-      return html(flow.start(env, pending, CHALLENGE_MESSAGE), 400);
+      return again(CHALLENGE_MESSAGE, 400);
     case 'address':
-      return html(flow.start(env, pending, ADDRESS_MESSAGE), 400);
+      return again(ADDRESS_MESSAGE, 400);
     case 'limited':
-      return html(flow.start(env, pending, LATER_MESSAGE), 429);
+      return again(LATER_MESSAGE, 429);
     case 'spent':
-      return html(flow.start(env, pending, codesSpentMessage(flow.spent)), 429);
+      return again(codesSpentMessage(flow.spent), 429);
     case 'expired':
       return html(flow.expiredPage, 400);
     case 'send_failed':
-      return html(flow.start(env, pending, SEND_MESSAGE), 502);
+      return again(SEND_MESSAGE, 502);
     case 'sent':
       return html(flow.code({ pending }));
   }

@@ -117,11 +117,12 @@ async function signOut(tenantId) {
 
 async function voucher(tenantId, give) {
   const report = await post(give ? '/admin/voucher' : '/admin/voucher-revoke', { tenantId });
-  say(
-    give
-      ? `rolerecord: ${report.tenantId} has a voucher: free hosting, no end date, no payment mails`
-      : `rolerecord: ${report.tenantId}'s voucher is revoked; it is read-only unless paid, and deleted 30 days later`,
-  );
+  if (give) say(`rolerecord: ${report.tenantId} has a voucher: free hosting, no end date, no payment mails`);
+  else if (report.until === null) say(`rolerecord: ${report.tenantId}'s voucher is revoked; this server takes no payments, so nothing ends`);
+  else {
+    const mailed = report.notice === 'sent' ? 'we mailed the notice' : 'no address held to mail: its home shows the date';
+    say(`rolerecord: ${report.tenantId}'s voucher ends ${new Date(report.until).toISOString()}; then access ends unless paid (${mailed})`);
+  }
 }
 
 async function resetCodes(address) {

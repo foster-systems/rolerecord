@@ -142,6 +142,8 @@ const DAY = 86_400_000;
 export const TRIAL_MS = 14 * DAY;
 /** H4: read-only this long after access ends, then deleted. */
 export const READ_ONLY_MS = 30 * DAY;
+/** H6: a revoked voucher keeps access this long, the Terms' notice. */
+export const VOUCHER_NOTICE_MS = 30 * DAY;
 /** A renewing subscription past its period end keeps access this long for Stripe's renewal to arrive. */
 export const RENEWAL_GRACE_MS = 2 * DAY;
 /** H2: payment mails this many days before access ends, in order. */
@@ -150,7 +152,13 @@ export const NOTICE_DAYS = [7, 4, 1] as const;
 export const PAYING: readonly string[] = ['active', 'trialing', 'past_due'];
 export const ENDED: readonly string[] = ['canceled', 'unpaid', 'incomplete_expired'];
 
-/** What an account may do now. `full`: a voucher, or a server with no payments. */
+/** A revoked voucher: where its notice goes, and when it ends; `until` is null on a server with no payments. */
+export interface VoucherRevoked {
+  readonly email: string | null;
+  readonly until: number | null;
+}
+
+/** What an account may do now. `full`: a voucher, or a server with no payments; `trial`: the trial, or a revoked voucher's notice. */
 export interface Access {
   readonly kind: 'full' | 'trial' | 'paid' | 'read-only';
   /** When access ends (`trial`, `paid`) or ended (`read-only`); ms. */
@@ -169,6 +177,8 @@ export interface Subscription {
   /** The end of the paid period; ms. */
   readonly periodEnd: number;
   readonly renews: boolean;
+  /** Ended and refunded in full: a withdrawal, which also ends a revoked voucher's notice. Read only during one. */
+  readonly refunded?: boolean;
 }
 
 export interface AccessNotice {
@@ -194,12 +204,13 @@ function utcDay(ms: number): string {
 }
 
 // Access (`rolerecord/hosting.md`): `access_until` ends the trial or the paid
-// year; `read_only_since` is set when access ends unpaid; `notice_stage` counts
+// year; `voucher_until` ends a revoked voucher; `read_only_since` is set when access ends unpaid; `notice_stage` counts
 // the payment mails sent for this `access_until`; `confirmed_sub` is the
 // subscription whose confirmation mail went out.
 const ACCESS_COLUMNS: { column: string; declaration: string }[] = [
   { column: 'access_until', declaration: 'integer' },
   { column: 'voucher', declaration: 'integer not null default 0' },
+  { column: 'voucher_until', declaration: 'integer' },
   { column: 'read_only_since', declaration: 'integer' },
   { column: 'renews', declaration: 'integer not null default 0' },
   { column: 'sub_id', declaration: 'text' },
@@ -354,6 +365,7 @@ interface AccessRow {
   readonly email: string | null;
   readonly access_until: number | null;
   readonly voucher: number;
+  readonly voucher_until: number | null;
   readonly read_only_since: number | null;
   readonly renews: number;
   readonly sub_id: string | null;
@@ -363,6 +375,16 @@ interface AccessRow {
 
 function accessOf(row: AccessRow, now: number, hosted: boolean): Access {
   const hasEmail = row.email !== null;
+  if (hosted && row.voucher === 1 && row.voucher_until !== null) {
+    // A revoked voucher's notice: free until then, unless paid at least as far; past it, as the daily run leaves it.
+    const after = { ...row, voucher: 0, voucher_until: null };
+    if (now >= row.voucher_until) {
+      return accessOf({ ...after, access_until: Math.max(row.access_until ?? 0, row.voucher_until) }, now, true);
+    }
+    const paid = accessOf(after, now, true);
+    const paysOn = paid.kind === 'paid' && (paid.renews || (paid.until ?? 0) >= row.voucher_until);
+    return paysOn ? paid : { kind: 'trial', until: row.voucher_until, renews: false, deleteAt: null, hasEmail };
+  }
   if (!hosted || row.voucher === 1 || row.access_until === null) {
     return { kind: 'full', until: null, renews: false, deleteAt: null, hasEmail };
   }
@@ -909,6 +931,11 @@ export class Registry extends DurableObject<Env> {
     return this.accessRow(tenantId)?.email ?? null;
   }
 
+  /** A revoked voucher's notice runs (H6). */
+  async voucherRevoked(tenantId: string): Promise<boolean> {
+    return (this.accessRow(tenantId)?.voucher_until ?? null) !== null;
+  }
+
   /** The account's current subscription id, or null. */
   async subscriptionOf(tenantId: string): Promise<string | null> {
     return this.accessRow(tenantId)?.sub_id ?? null;
@@ -946,7 +973,8 @@ export class Registry extends DurableObject<Env> {
       return { confirm: first ? row.email : null, cancel: held && row.renews === 1 ? row.sub_id : null };
     }
     if (ENDED.includes(subscription.status) && row.sub_id === subscription.id) {
-      this.endAccess(tenantId, now);
+      if (subscription.refunded === true) await this.endAccessNow(tenantId, now);
+      else this.endAccess(tenantId, now);
     }
     return { confirm: null, cancel: null };
   }
@@ -956,48 +984,65 @@ export class Registry extends DurableObject<Env> {
     this.sql.exec('update tenant set confirmed_sub = ? where id = ?', subscriptionId, tenantId);
   }
 
-  /** Access ends now (a withdrawal, a revoked voucher, a subscription that ended); a voucher keeps it. */
+  /** A withdrawal: access ends now, a revoked voucher's notice with it; a voucher keeps it. */
   async endAccessNow(tenantId: string, now: number): Promise<boolean> {
+    this.sql.exec('update tenant set voucher = 0, voucher_until = null where id = ? and voucher_until is not null', tenantId);
     return this.endAccess(tenantId, now);
   }
 
+  /** The paid access ends now; a voucher, or a revoked one's notice, still runs. */
   private endAccess(tenantId: string, now: number): boolean {
     return (
       this.sql.exec(
-        `update tenant set read_only_since = coalesce(read_only_since, ?1), access_until = min(coalesce(access_until, ?1), ?1), renews = 0
-          where id = ?2 and voucher = 0`,
+        `update tenant set read_only_since = case when voucher = 0 then coalesce(read_only_since, ?1) end,
+                access_until = min(coalesce(access_until, ?1), ?1), renews = 0
+          where id = ?2`,
         now,
         tenantId,
       ).rowsWritten > 0
     );
   }
 
-  /** H6: free hosting with no end and no payment mails. */
-  async setVoucher(tenantId: string, voucher: boolean, now: number): Promise<boolean> {
-    const changed =
-      this.sql.exec(
-        voucher
-          ? 'update tenant set voucher = 1, read_only_since = null where id = ?'
-          : 'update tenant set voucher = 0 where id = ?',
-        tenantId,
-      ).rowsWritten > 0;
-    if (!changed || voucher) return changed;
-    const row = this.accessRow(tenantId);
-    if (row !== undefined && accessOf(row, now, true).kind !== 'paid') this.endAccess(tenantId, now);
-    return true;
+  /** H6: free hosting with no end and no payment mails; it also undoes a revoke. */
+  async giveVoucher(tenantId: string): Promise<boolean> {
+    return (
+      this.sql.exec('update tenant set voucher = 1, voucher_until = null, read_only_since = null where id = ?', tenantId)
+        .rowsWritten > 0
+    );
   }
 
   /**
-   * Accounts the daily run would end or delete that hold a subscription: it
-   * reads each back from Stripe first, so a missed webhook never ends a paid one.
+   * The Terms' notice: the voucher keeps access `VOUCHER_NOTICE_MS` more, then
+   * the daily run ends it (`accessDay`). A server with no payments drops it at
+   * once. Null: no account; false: no voucher, or one already revoked.
+   */
+  async revokeVoucher(tenantId: string, now: number, hosted: boolean): Promise<VoucherRevoked | false | null> {
+    const row = this.accessRow(tenantId);
+    if (row === undefined) return null;
+    if (row.voucher === 0 || row.voucher_until !== null) return false;
+    if (!hosted) {
+      this.sql.exec('update tenant set voucher = 0 where id = ?', tenantId);
+      return { email: row.email, until: null };
+    }
+    const until = now + VOUCHER_NOTICE_MS;
+    this.sql.exec('update tenant set voucher_until = ? where id = ?', until, tenantId);
+    return { email: row.email, until };
+  }
+
+  /**
+   * Accounts the daily run would end or delete that hold a subscription, and
+   * revoked vouchers' with one: it reads each back from Stripe first, so a missed
+   * webhook never ends a paid one, and a withdrawal refunded late still ends a notice.
    */
   async subscriptionsToCheck(now: number): Promise<{ tenantId: string; subId: string }[]> {
     return this.sql
       .exec<{ id: string; sub_id: string }>(
         `select id, sub_id from tenant
-          where voucher = 0 and sub_id is not null and access_until is not null
-            and (read_only_since is null and ? >= access_until
-                 or read_only_since is not null and ? >= read_only_since + ?)`,
+          where sub_id is not null
+            and (voucher = 1 and voucher_until is not null
+                 or voucher = 0 and access_until is not null
+                    and (read_only_since is null and ? >= access_until
+                         or read_only_since is not null and ? >= read_only_since + ?))`,
         now,
         now,
         READ_ONLY_MS,
@@ -1007,12 +1052,18 @@ export class Registry extends DurableObject<Env> {
   }
 
   /**
-   * The daily run (H2, H4): ends access that ran out, lists the payment mails
+   * The daily run (H2, H4, H6): ends revoked vouchers and access that ran out, lists the payment mails
    * now due (`noticeSent` marks each once it is out) and names the accounts
    * whose read-only month is over. Reads no clock: `now` is the run's.
    */
   async accessDay(now: number, hosted: boolean): Promise<{ notices: AccessNotice[]; deletions: string[] }> {
     if (!hosted) return { notices: [], deletions: [] };
+    this.sql.exec(
+      `update tenant set voucher = 0, voucher_until = null, read_only_since = null,
+              access_until = max(coalesce(access_until, 0), voucher_until)
+        where voucher = 1 and voucher_until is not null and ? >= voucher_until`,
+      now,
+    );
     this.sql.exec(
       `update tenant set read_only_since = access_until, renews = 0
         where voucher = 0 and read_only_since is null and access_until is not null
@@ -1059,7 +1110,7 @@ export class Registry extends DurableObject<Env> {
   private accessRow(tenantId: string): AccessRow | undefined {
     return this.sql
       .exec<AccessRow>(
-        `select email, access_until, voucher, read_only_since, renews, sub_id, confirmed_sub
+        `select email, access_until, voucher, voucher_until, read_only_since, renews, sub_id, confirmed_sub
            from tenant where id = ?`,
         tenantId,
       )

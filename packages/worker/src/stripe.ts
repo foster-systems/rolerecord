@@ -47,7 +47,7 @@ interface SubscriptionBody {
   current_period_end?: number;
   items?: { data?: { current_period_end?: number }[] };
   latest_invoice?: {
-    payments?: { data: { status: string; payment: { payment_intent?: string } }[] };
+    payments?: { data: { status: string; amount_paid?: number; payment: { payment_intent?: string } }[] };
   } | null;
 }
 
@@ -94,6 +94,35 @@ export async function readSubscription(env: Env, id: string): Promise<StripeSubs
     tenantId: body.metadata?.['tenant'] ?? null,
     startedAt: body.start_date * 1000,
   };
+}
+
+function paidPayment(subscription: SubscriptionBody): { intent: string; amount: number | undefined } | undefined {
+  const paid = subscription.latest_invoice?.payments?.data.find((one) => one.status === 'paid');
+  const intent = paid?.payment.payment_intent;
+  return intent === undefined ? undefined : { intent, amount: paid?.amount_paid };
+}
+
+/** H3's withdrawal, on the page or by support in Stripe: the paid invoice refunded in full. */
+export async function withdrawn(env: Env, id: string): Promise<boolean> {
+  const paid = paidPayment(await readExpanded(env, id));
+  if (paid?.amount === undefined) return false;
+  const refunds = await json<{ data: { amount: number; status: string }[] }>(
+    env,
+    'GET',
+    `/refunds?payment_intent=${encodeURIComponent(paid.intent)}&limit=100`,
+    'reading refunds',
+  );
+  const refunded = refunds.data.filter((one) => one.status === 'succeeded').reduce((sum, one) => sum + one.amount, 0);
+  return refunded >= paid.amount;
+}
+
+function readExpanded(env: Env, id: string): Promise<SubscriptionBody> {
+  return json<SubscriptionBody>(
+    env,
+    'GET',
+    `/subscriptions/${encodeURIComponent(id)}?expand[]=latest_invoice.payments`,
+    'reading a subscription',
+  );
 }
 
 /** The checkout session's subscription and the account it was opened for. */
@@ -155,13 +184,7 @@ export async function cancelSubscription(env: Env, id: string): Promise<void> {
 
 /** Refunds the subscription's latest paid invoice in full; a payment refunded already counts as done. */
 export async function refundSubscription(env: Env, id: string): Promise<void> {
-  const subscription = await json<SubscriptionBody>(
-    env,
-    'GET',
-    `/subscriptions/${encodeURIComponent(id)}?expand[]=latest_invoice.payments`,
-    'reading a subscription',
-  );
-  const intent = subscription.latest_invoice?.payments?.data.find((one) => one.status === 'paid')?.payment.payment_intent;
+  const intent = paidPayment(await readExpanded(env, id))?.intent;
   if (intent === undefined) throw new Error('rolerecord: the subscription has no paid invoice to refund.');
   const response = await call(env, 'POST', '/refunds', { payment_intent: intent }, `refund-${intent}`);
   if (response.ok) {
