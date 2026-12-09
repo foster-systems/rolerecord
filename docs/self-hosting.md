@@ -10,7 +10,7 @@ in the EU jurisdiction. These steps take a fresh Cloudflare account to an
 assistant that saves and reads your career record on your own server. A
 self-hosted server has no trial, no payment and no deletion of unpaid accounts.
 
-The code is under the AGPL-3.0 ([LICENSE](../LICENSE)): if you run a changed
+The code is under the AGPL-3.0 or later ([LICENSE](../LICENSE)): if you run a changed
 version for others, offer them its source.
 
 ## What you need

@@ -123,7 +123,7 @@ It never calls an AI model; your assistant does all the thinking. Read the
 
 ## Host it yourself
 
-RoleRecord's server is open source under the AGPL-3.0, in this repository beside the plugin. To
+RoleRecord's server is open source under the AGPL-3.0 or later, in this repository beside the plugin. To
 run your own on Cloudflare, with no trial and no payment, follow the
 [hosting guide](docs/self-hosting.md).
 

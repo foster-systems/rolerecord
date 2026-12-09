@@ -1,7 +1,7 @@
 ---
 name: rolerecord
 description: Works on a career record. Use for anything about RoleRecord or someone's career: what they or their team did, CVs, cover letters, logging wins, reviews, interviews, job search. Needs the connector.
-license: AGPL-3.0-only
+license: AGPL-3.0-or-later
 ---
 
 # RoleRecord
